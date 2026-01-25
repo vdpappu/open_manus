@@ -1,0 +1,160 @@
+# Open Manus: Key Decisions
+
+> Reference document for architectural and technical decisions. Revisit before major changes.
+
+---
+
+## Project Philosophy
+
+| Principle | Description |
+|-----------|-------------|
+| **Learn by building** | Start coding early, refactor when pain points emerge |
+| **Production quality, not perfection** | Good patterns without over-engineering |
+| **Incremental complexity** | Each phase builds on solid foundations |
+| **Tools are first-class** | Agent's value comes from what it can do |
+
+---
+
+## Tech Stack
+
+### Core Framework
+
+| Component | Choice | Rationale |
+|-----------|--------|-----------|
+| Agent Framework | **LangGraph** | State machines, cycles, built-in checkpointing |
+| LLM Provider | **Claude (via AWS Bedrock)** | Strong code generation, managed access |
+| LLM Access | **AWS Bedrock** | Enterprise-ready, no API key management |
+| LangChain Integration | **langchain-aws** | Bedrock integration for LangGraph |
+| Package Manager | **uv** | Fast, modern, handles venvs + deps |
+
+### Code Execution & Sandbox
+
+| Component | Choice | Rationale |
+|-----------|--------|-----------|
+| Container Management | **docker-py** | Python SDK for programmatic container control |
+| Base Image | **python:3.11-slim** | Lightweight, sufficient for agent tasks |
+
+### Browser Automation (Phase 4)
+
+| Component | Choice | Rationale |
+|-----------|--------|-----------|
+| Browser Control | **Playwright** | Async, modern, reliable selectors |
+| Alternative | **browser-use** | Evaluate later - designed for LLM agents |
+
+### State & Persistence
+
+| Component | Choice | Rationale |
+|-----------|--------|-----------|
+| Checkpoints | **LangGraph SQLite Checkpointer** | Built-in, handles conversation state |
+| Task State | **JSON files in workspace** | Human-readable, simple |
+
+### Observability & Quality
+
+| Component | Choice | Rationale |
+|-----------|--------|-----------|
+| Tracing | **LangSmith** | Trace agent runs, debug LLM calls |
+| Logging | **structlog** | Structured JSON logs, queryable |
+| Config | **Pydantic Settings** | Type-safe, env var support |
+| CLI Output | **rich** | Nice terminal formatting |
+
+### Development Tools
+
+| Component | Choice | Rationale |
+|-----------|--------|-----------|
+| Testing | **pytest + pytest-asyncio** | Standard, async support |
+| Linting | **ruff** | Fast, replaces flake8/black/isort |
+| Type Checking | **mypy** or **pyright** | Catch errors early |
+| CI | **GitHub Actions** | Standard, free for public repos |
+
+---
+
+## Architecture Decision
+
+### Style: Agent-First Layered Architecture
+
+**Inspired by swopilot_core, adapted for CLI agent tool.**
+
+#### What We Took from swopilot_core
+- `core/` pattern for config, logging, observability
+- `services/` for wrapping external dependencies
+- Pydantic Settings for configuration
+- structlog for structured logging
+
+#### What We Skipped
+- `api/` - no HTTP layer needed (CLI-first)
+- JWT/auth middleware - not applicable
+- MCP abstraction - building tools directly
+
+#### What's Unique to Open Manus
+- `tools/` - first-class module (central to agent's purpose)
+- `sandbox/` - Docker execution (unique capability)
+- `cli/` - entry point for terminal interaction
+
+### Layer Responsibilities
+
+| Layer | Purpose |
+|-------|---------|
+| **cli/** | User interaction, session management |
+| **agent/** | LangGraph graph, nodes, state schema |
+| **tools/** | Tool implementations (self-contained) |
+| **sandbox/** | Docker container lifecycle, code execution |
+| **services/** | LLM client with cost tracking, retries |
+| **core/** | Config, logging - cross-cutting concerns |
+
+---
+
+## Architecture Principles
+
+1. **Dependencies point inward** - core doesn't depend on outer layers
+2. **LangGraph is the heart** - everything else serves the agent graph
+3. **Tools are self-contained** - each tool module has its own tests
+4. **Config never hardcoded** - even in Phase 1
+5. **Every LLM call through wrapper** - for logging, cost tracking, retries
+
+---
+
+## What We Explicitly Avoided
+
+| Anti-pattern | Why |
+|--------------|-----|
+| Clean/Hexagonal Architecture | Overkill for learning project, adds boilerplate |
+| Full swopilot clone | Carries HTTP/API overhead we don't need |
+| Flat structure | Won't scale through 5 phases |
+| Premature abstraction | Build first, abstract when patterns emerge |
+| Perfect upfront design | Learn by building, refactor with understanding |
+
+---
+
+## Reference Projects
+
+| Project | What to Learn |
+|---------|---------------|
+| **swopilot_core** | Production patterns, config structure, LangGraph usage |
+| **forecast** | Clean architecture example (if needed later) |
+| **OpenManus** | Feature parity target, tool implementations |
+
+---
+
+## Decision Log
+
+| Date | Decision | Context |
+|------|----------|---------|
+| 2025-01-21 | Use LangGraph over raw CodeAct | Want production patterns, not reinventing agent loop |
+| 2025-01-21 | Use uv as package manager | Fast, modern |
+| 2025-01-21 | Layered over hexagonal architecture | Fast development, less boilerplate |
+| 2025-01-21 | structlog over loguru | Better structured logging for production |
+| 2025-01-21 | Start building, stop planning | Diminishing returns on upfront design |
+| 2025-01-21 | Use AWS Bedrock for LLM access | Enterprise-ready, uses langchain-aws |
+| 2025-01-21 | Use LangGraph tool-calling for code execution | Cleaner than manual parsing, production pattern |
+| 2025-01-21 | Add safety in Phase 1.3 (Docker), not earlier | Keep 1.1-1.2 simple |
+| 2025-01-21 | Use rich for CLI from start | Good UX without overhead |
+| 2025-01-22 | Use cross-region inference profile for Bedrock | Model ID: `us.anthropic.claude-sonnet-4-5-20250929-v1:0` |
+| 2025-01-22 | Use pytest markers for test flexibility | `unit`, `integration`, `slow` markers |
+
+---
+
+## Next Action
+
+**Start Phase 1, Milestone 1.1: The Basic Loop**
+
+Goal: "Calculate the 10th Fibonacci number" → Agent writes code → Prints 55

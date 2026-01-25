@@ -1,0 +1,75 @@
+# Open Manus
+
+Manus-like AI agent built with LangGraph. Learning project with production-quality patterns.
+
+## Key Files
+
+| File | Purpose |
+|------|---------|
+| `DECISIONS.md` | Tech stack, architecture decisions |
+| `open_manus_plan.md` | 5-phase plan, **current status table** |
+| `docs/phase_N_plan.md` | Phase implementation details |
+| `progress/phase_N_progress.md` | Phase progress, blockers, learnings |
+
+## Tech Stack
+
+LangGraph, AWS Bedrock (Claude), uv, docker-py, structlog, Pydantic Settings, pytest, ruff
+
+## Commands
+
+```bash
+uv sync                      # Install dependencies
+uv run python -m open_manus  # Run agent
+uv run pytest                # Run tests
+uv run ruff check .          # Lint
+uv run ruff format .         # Format
+```
+
+## Testing
+
+```bash
+uv run pytest                        # All tests
+uv run pytest tests/unit -v          # Unit only (fast, free)
+uv run pytest tests/integration -v   # Integration (slow, $)
+uv run pytest -m "not slow"          # Skip slow tests
+```
+
+Markers: `@pytest.mark.unit`, `@pytest.mark.integration`, `@pytest.mark.slow`
+
+## Project Structure
+
+Evolves with phases. Don't create folders until needed.
+
+**Principle:** Add structure when you feel the pain of not having it.
+
+## Code Standards
+
+- **Single responsibility** - Function does one thing; name describes it
+- **Return early** - Guard clauses over deep nesting
+- **Fail fast** - Validate inputs early, specific exceptions
+- **Rule of 3** - Third duplication → extract
+- **Type everything** - All signatures typed, including `-> None`
+- **No bare `except:`** - Always specify exception type
+- **Let tooling enforce** - ruff for style, mypy for types
+
+## Principles
+
+- Build first, abstract later
+- Config never hardcoded
+- Every LLM call through wrapper (cost tracking, retries)
+- Test alongside code
+
+## Avoid
+
+- Over-engineering for current milestone
+- Skipping phases
+- Premature abstractions
+- HTTP/API layer (CLI-first)
+
+## Session Workflow
+
+1. Check `open_manus_plan.md` → Current Status table
+2. Check `progress/phase_N_progress.md` → Detailed state
+3. Run tests to verify nothing broken
+4. Work on current milestone
+5. Update progress when done
