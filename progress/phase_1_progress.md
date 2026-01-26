@@ -1,6 +1,6 @@
 # Phase 1 Progress
 
-## Current Milestone: 1.2 - Cost Tracking
+## Current Milestone: 1.4 - Persistent State
 
 ## Status: In Progress
 
@@ -32,7 +32,7 @@
 
 ---
 
-## Milestone 1.2: Cost Tracking
+## Milestone 1.2: Cost Tracking ⏭️ (Skipped)
 
 **Goal:** Every response shows cost
 
@@ -44,20 +44,29 @@
 
 ### Notes
 
+- Skipped for now, will revisit later
+
 ---
 
-## Milestone 1.3: Docker Sandbox
+## Milestone 1.3: Docker Sandbox ✅
 
 **Goal:** Code executes in container, not host
 
 ### Tasks
-- [ ] Add docker-py dependency
-- [ ] Create sandbox.py with Docker execution
-- [ ] Update tools.py to use sandbox
-- [ ] Handle timeouts and cleanup
-- [ ] Test: "List files" shows container filesystem
+- [x] Add docker-py dependency
+- [x] Create sandbox.py with Docker execution
+- [x] Update tools.py to use sandbox
+- [x] Handle timeouts and cleanup
+- [x] Test: "List files" shows container filesystem
 
 ### Notes
+
+- Created `sandbox.py` with `Sandbox` class and `ExecutionResult` dataclass
+- Container settings: `python:3.11-slim`, no network, 512MB memory, 30s timeout
+- Fresh container per execution (persistence comes in 1.4)
+- Added `_get_docker_client()` helper to handle Mac Docker Desktop socket location (`~/.docker/run/docker.sock`)
+- 13 sandbox tests + 10 tool tests = 23 unit tests passing
+- Tests skip gracefully when Docker not available
 
 ---
 
@@ -68,7 +77,7 @@
 ### Tasks
 - [ ] Keep container alive across turns
 - [ ] Add /reset command
-- [ ] Add /quit command
+- [ ] Add /quit command (already exists)
 - [ ] Test: x=5 then print(x) works
 
 ### Notes
@@ -77,10 +86,11 @@
 
 ## Learnings
 
-*(Capture key insights as you build)*
+- Mac Docker Desktop uses `~/.docker/run/docker.sock` not `/var/run/docker.sock`
+- `docker.from_env()` doesn't auto-detect Mac socket; need explicit path
 
 ---
 
 ## Blockers
 
-*(Track any blocking issues)*
+*(None currently)*

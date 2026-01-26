@@ -5,7 +5,20 @@ import pytest
 from open_manus.tools import python_execute, get_tools
 
 
+def docker_available() -> bool:
+    """Check if Docker is available."""
+    try:
+        from open_manus.sandbox import _get_docker_client
+
+        client = _get_docker_client()
+        client.ping()
+        return True
+    except Exception:
+        return False
+
+
 @pytest.mark.unit
+@pytest.mark.skipif(not docker_available(), reason="Docker not available")
 class TestPythonExecute:
     """Tests for python_execute tool."""
 

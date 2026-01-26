@@ -2,6 +2,15 @@
 
 Manus-like AI agent built with LangGraph. Learning project with production-quality patterns.
 
+## Mindset
+
+**Startup approach:** Build fast, harden later - but don't create structural debt that's expensive to fix.
+
+- Move quickly, don't obsess over perfection
+- But keep functions small and modules decoupled (structural stuff is expensive to refactor)
+- Add abstractions when you feel the pain, not before
+- Goal: code that can be productionalized later without major rewrites
+
 ## Key Files
 
 | File | Purpose |
@@ -51,6 +60,9 @@ Evolves with phases. Don't create folders until needed.
 - **Type everything** - All signatures typed, including `-> None`
 - **No bare `except:`** - Always specify exception type
 - **Let tooling enforce** - ruff for style, mypy for types
+- **YAGNI** - Don't build until needed
+- **Delete dead code** - Git remembers; no commented-out code or unused functions
+- **Small functions** - One screen (~30 lines max); if longer, split it
 
 ## Principles
 
