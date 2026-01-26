@@ -2,7 +2,7 @@
 
 import pytest
 
-from open_manus.tools import python_execute, get_tools
+from open_manus.tools import python_execute, get_tools, reset_sandbox
 
 
 def docker_available() -> bool:
@@ -15,6 +15,13 @@ def docker_available() -> bool:
         return True
     except Exception:
         return False
+
+
+@pytest.fixture(autouse=True)
+def reset_sandbox_between_tests() -> None:
+    """Reset sandbox before each test to ensure clean state."""
+    if docker_available():
+        reset_sandbox()
 
 
 @pytest.mark.unit

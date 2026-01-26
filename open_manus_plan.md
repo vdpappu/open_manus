@@ -47,80 +47,69 @@ By the end of all phases, this project will have functional parity with OpenManu
 
 ## Phase Breakdown
 
-### Phase 1: The CodeAct Core
+### Phase 1: The CodeAct Core ✅
 **Goal:** A terminal-based agent that solves problems by writing and executing Python code in a secure sandbox.
 
 **What you'll learn:**
 - The fundamental agent loop (prompt → generate → execute → observe → repeat)
 - Why sandboxing matters
 - How to maintain execution state across turns
-- Cost tracking from day 1
 
 #### Milestone 1.1: The Basic Loop
 - Prompt LLM to output Python code blocks
-- Parse code from response (regex or markdown parsing)
-- Execute using `exec()` with basic safety (timeout, restricted globals)
+- Execute using LangGraph tool-calling pattern
 - Feed stdout/stderr back to LLM
-- **No function calling** - pure code generation
 
-**Done when:** "Calculate the 10th Fibonacci number" → Agent writes code → Prints 55
+**Done when:** "Calculate the 10th Fibonacci number" → Agent writes code → Prints 55 ✅
 
-#### Milestone 1.2: Cost Tracking
-- Wrap LLM API calls to track input/output tokens
-- Calculate and display cost per request and cumulative total
-- Log all API calls for debugging
-
-**Done when:** Every response shows `[Cost: $0.04 | Total: $1.20]`
-
-#### Milestone 1.3: Docker Sandbox
+#### Milestone 1.2: Docker Sandbox
 - Replace `exec()` with Docker Python SDK
 - Spin up `python:3.11-slim` container
 - Execute code inside container, capture output
 - Proper cleanup of containers
 
-**Done when:** "List files in the current directory" shows container's filesystem, not host
+**Done when:** "List files in the current directory" shows container's filesystem, not host ✅
 
-#### Milestone 1.4: Persistent State
+#### Milestone 1.3: Persistent State
 - Variables persist across turns within a session
 - If Turn 1 is `x = 5`, Turn 2 `print(x)` must work
 - Handle session lifecycle (start, continue, reset)
 
-**Done when:** Multi-turn conversations work without losing variable state
+**Done when:** Multi-turn conversations work without losing variable state ✅
 
 ---
 
-### Phase 2: The Tool Layer
-**Goal:** Refactor CodeAct into a tool-calling architecture, add essential tools.
+### Phase 2: Essential Tools
+**Goal:** Give the agent tools to work on real files and projects, not just run Python snippets.
 
 **What you'll learn:**
-- Why structured tools are useful (efficiency, safety, auditability)
-- How to design tool interfaces
-- The think → act → observe pattern
+- How to add new tools to a LangGraph agent
+- Workspace management for persistent file operations
+- Writing prompts that encourage reusable code patterns
 
-#### Milestone 2.1: Tool Architecture
-- Define base `Tool` class/interface
-- Implement tool registry
-- Refactor code execution as `PythonExecute` tool
-- LLM now selects tools via function calling
+**Key insight:** Phase 2 transforms the agent from a "Python calculator" into a "coding assistant that works on your project folder."
 
-**Done when:** Same functionality as Phase 1, but via tool-calling interface
+#### Milestone 2.1: Workspace + File Tools
+- Mount local `./workspace` folder to container `/workspace`
+- Add `FileRead` tool - read file contents
+- Add `FileWrite` tool - create/overwrite files
+- Update prompts to encourage reusable code with clear interfaces
 
-#### Milestone 2.2: Essential Tools
-Add these tools:
-- `Bash` - Execute shell commands
-- `FileRead` / `FileWrite` - File operations
-- `StrReplaceEditor` - Edit files by string replacement
-- `Terminate` - Signal task completion
-- `AskHuman` - Request human input when stuck
+**Done when:** "Create a reusable fibonacci function" → agent creates `/workspace/fib.py` with proper function signature, can run it with different arguments
 
-**Done when:** Agent can create, read, edit files and run shell commands via tools
+#### Milestone 2.2: Bash Tool
+- Add `Bash` tool - execute shell commands inside container
+- Commands run in `/workspace` directory
+- Capture stdout/stderr
 
-#### Milestone 2.3: Workspace & Persistence
-- Mount local volume to Docker container (`/workspace`)
-- Agent can read/write files that persist on host
-- Workspace becomes the "project folder"
+**Done when:** "List files in workspace" → agent uses `ls` command, "Run the fib script with argument 20" → agent uses `python fib.py 20`
 
-**Done when:** "Create a Hello World HTML file" → `index.html` appears in local workspace folder
+#### Milestone 2.3: Control Tools
+- Add `Terminate` tool - signal task completion
+- Add `AskHuman` tool - request clarification when stuck
+- Agent learns when to stop vs continue
+
+**Done when:** Agent completes a task and explicitly signals done with Terminate, asks for help when requirements are unclear
 
 ---
 
@@ -259,7 +248,7 @@ Each phase will have:
 
 | Phase | Status | Notes |
 |-------|--------|-------|
-| Phase 1 | In Progress | Milestone 1.1 |
+| Phase 1 | ✅ Complete | All 3 milestones done |
 | Phase 2 | Not Started | - |
 | Phase 3 | Not Started | - |
 | Phase 4 | Not Started | - |

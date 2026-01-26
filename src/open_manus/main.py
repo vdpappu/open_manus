@@ -1,11 +1,12 @@
 """Main entry point for Open Manus agent."""
 
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import HumanMessage
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
 
 from open_manus.agent import create_agent
+from open_manus.tools import reset_sandbox, cleanup_sandbox
 
 console = Console()
 
@@ -16,7 +17,10 @@ def display_welcome() -> None:
         Panel(
             "[bold blue]Open Manus[/bold blue]\n"
             "AI agent that solves problems by writing and executing Python code.\n\n"
-            "Commands: [dim]/quit[/dim] to exit, [dim]/clear[/dim] to reset conversation",
+            "Commands:\n"
+            "  [dim]/quit[/dim]  - Exit the agent\n"
+            "  [dim]/clear[/dim] - Reset conversation history\n"
+            "  [dim]/reset[/dim] - Reset Python environment (clears variables)",
             title="Welcome",
             border_style="blue",
         )
@@ -53,35 +57,44 @@ def main() -> None:
     # Conversation history - persists within session
     message_history: list = []
 
-    while True:
-        try:
-            user_input = console.input("[bold green]You:[/bold green] ").strip()
+    try:
+        while True:
+            try:
+                user_input = console.input("[bold green]You:[/bold green] ").strip()
 
-            if not user_input:
-                continue
+                if not user_input:
+                    continue
 
-            if user_input.lower() in ("/quit", "/exit", "quit", "exit"):
-                console.print("[dim]Goodbye![/dim]")
-                break
+                if user_input.lower() in ("/quit", "/exit", "quit", "exit"):
+                    console.print("[dim]Goodbye![/dim]")
+                    break
 
-            if user_input.lower() == "/clear":
-                message_history = []
-                console.print("[dim]Conversation cleared.[/dim]\n")
-                continue
+                if user_input.lower() == "/clear":
+                    message_history = []
+                    console.print("[dim]Conversation cleared.[/dim]\n")
+                    continue
 
-            # Add user message to history
-            message_history.append(HumanMessage(content=user_input))
+                if user_input.lower() == "/reset":
+                    reset_sandbox()
+                    console.print("[dim]Python environment reset. Variables cleared.[/dim]\n")
+                    continue
 
-            with console.status("[bold blue]Thinking...[/bold blue]"):
-                response, message_history = run_agent(agent, message_history)
+                # Add user message to history
+                message_history.append(HumanMessage(content=user_input))
 
-            console.print("[bold blue]Agent:[/bold blue]")
-            display_response(response)
+                with console.status("[bold blue]Thinking...[/bold blue]"):
+                    response, message_history = run_agent(agent, message_history)
 
-        except KeyboardInterrupt:
-            console.print("\n[dim]Interrupted. Type /quit to exit.[/dim]")
-        except Exception as e:
-            console.print(f"[red]Error: {e}[/red]")
+                console.print("[bold blue]Agent:[/bold blue]")
+                display_response(response)
+
+            except KeyboardInterrupt:
+                console.print("\n[dim]Interrupted. Type /quit to exit.[/dim]")
+            except Exception as e:
+                console.print(f"[red]Error: {e}[/red]")
+    finally:
+        # Clean up Docker container on exit
+        cleanup_sandbox()
 
 
 if __name__ == "__main__":

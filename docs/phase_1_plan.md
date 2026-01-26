@@ -8,7 +8,7 @@ Terminal-based agent that solves problems by writing and executing Python code.
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Code execution | LangGraph tool-calling | Cleaner, production pattern |
-| Safety (1.1-1.2) | None (local exec) | Add in 1.3 with Docker |
+| Safety | Docker sandbox | Isolated execution from 1.2 |
 | CLI formatting | rich | Nice UX from start |
 | LLM | Claude via AWS Bedrock | Per DECISIONS.md |
 
@@ -77,36 +77,7 @@ def python_execute(code: str) -> str:
 
 ---
 
-## Milestone 1.2: Cost Tracking
-
-**Done when:** Every response shows `[Cost: $0.04 | Total: $1.20]`
-
-### Changes
-
-- Add `llm.py` - wrapper around ChatBedrock with token tracking
-- Bedrock responses include usage metadata - extract and accumulate
-- Display cost after each turn using rich
-
-### Files Added/Modified
-
-```
-src/open_manus/
-├── llm.py          # NEW - LLM wrapper with cost tracking
-├── agent.py        # MODIFY - use wrapped LLM
-└── main.py         # MODIFY - display costs
-```
-
-### Cost Calculation
-
-```python
-# Bedrock Claude pricing (approximate)
-INPUT_COST_PER_1K = 0.003   # $3 per 1M input tokens
-OUTPUT_COST_PER_1K = 0.015  # $15 per 1M output tokens
-```
-
----
-
-## Milestone 1.3: Docker Sandbox
+## Milestone 1.2: Docker Sandbox
 
 **Done when:** "List files in the current directory" shows container's filesystem, not host
 
@@ -142,38 +113,35 @@ class Sandbox:
 
 ---
 
-## Milestone 1.4: Persistent State
+## Milestone 1.3: Persistent State
 
 **Done when:** Multi-turn conversations work without losing variable state
 
 ### Changes
 
 - Keep container alive across turns (don't recreate each execution)
-- Session management: start, continue, reset
+- State persistence via pickle serialization
 - Add `/reset` command to clear state
 
-### Implementation Options
+### Implementation
 
-**Option A: Persistent Container**
-- Start container on session start
-- Execute code in same container
-- Variables persist naturally
-- Clean up on session end
-
-**Option B: State Serialization**
-- After each execution, serialize globals
-- Before next execution, restore
-- More complex, but containers are stateless
-
-**Chosen: Option A** - simpler, Docker handles state naturally
+- Container runs `sleep infinity` to stay alive
+- Wrapper script handles state load/save via pickle
+- State stored in `/tmp/python_state.pkl` in container
 
 ### Session Commands
 
 | Command | Action |
 |---------|--------|
-| `/reset` | Kill container, start fresh |
+| `/reset` | Kill container, clear Python state |
+| `/clear` | Clear conversation history |
 | `/quit` | Exit agent |
-| `/cost` | Show cumulative cost |
+
+### Known Limitations
+
+- Functions don't persist (pickle limitation)
+- Imports don't persist (pickle limitation)
+- Users must redefine/reimport each execution
 
 ---
 
@@ -184,26 +152,23 @@ class Sandbox:
 | Milestone | Test |
 |-----------|------|
 | 1.1 | "Calculate Fibonacci 10" → 55 |
-| 1.2 | Cost displayed after response |
-| 1.3 | "List files in current directory" → container files |
-| 1.4 | Turn 1: `x = 5`, Turn 2: `print(x)` → 5 |
+| 1.2 | "List files in current directory" → container files |
+| 1.3 | Turn 1: `x = 5`, Turn 2: `print(x)` → 5 |
 
 ### Unit Tests (As We Go)
 
 ```
 tests/
 ├── test_tools.py       # PythonExecute tool
-├── test_sandbox.py     # Docker execution
-└── test_llm.py         # Cost tracking
+└── test_sandbox.py     # Docker execution
 ```
 
 ---
 
 ## Definition of Done - Phase 1
 
-- [ ] Agent answers questions by writing and executing Python
-- [ ] Cost tracked and displayed per request and cumulatively
-- [ ] Code runs in isolated Docker container
-- [ ] Variables persist across turns in a session
-- [ ] `/reset` clears state, `/quit` exits
-- [ ] Basic tests for each component
+- [x] Agent answers questions by writing and executing Python
+- [x] Code runs in isolated Docker container
+- [x] Variables persist across turns in a session
+- [x] `/reset` clears state, `/quit` exits
+- [x] Basic tests for each component (28 unit tests, 4 integration tests)

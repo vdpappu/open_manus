@@ -146,7 +146,7 @@
 | 2025-01-21 | Start building, stop planning | Diminishing returns on upfront design |
 | 2025-01-21 | Use AWS Bedrock for LLM access | Enterprise-ready, uses langchain-aws |
 | 2025-01-21 | Use LangGraph tool-calling for code execution | Cleaner than manual parsing, production pattern |
-| 2025-01-21 | Add safety in Phase 1.3 (Docker), not earlier | Keep 1.1-1.2 simple |
+| 2025-01-21 | Add safety in Phase 1.2 (Docker), not earlier | Keep 1.1 simple |
 | 2025-01-21 | Use rich for CLI from start | Good UX without overhead |
 | 2025-01-22 | Use cross-region inference profile for Bedrock | Model ID: `us.anthropic.claude-sonnet-4-5-20250929-v1:0` |
 | 2025-01-22 | Use pytest markers for test flexibility | `unit`, `integration`, `slow` markers |
@@ -155,6 +155,6 @@
 
 ## Next Action
 
-**Start Phase 1, Milestone 1.1: The Basic Loop**
+**Start Phase 2, Milestone 2.1: Tool Architecture**
 
-Goal: "Calculate the 10th Fibonacci number" → Agent writes code → Prints 55
+Goal: Refactor code execution into tool-calling architecture with base Tool class/interface.

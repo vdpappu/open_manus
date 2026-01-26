@@ -169,3 +169,92 @@ class TestSandboxExecuteSafe:
 
         assert "Error" in result
         assert "ValueError" in result
+
+
+@pytest.mark.unit
+class TestSandboxPersistence:
+    """Tests for state persistence across executions."""
+
+    def test_variable_persists(self) -> None:
+        """Test that variables persist across executions."""
+        sandbox = Sandbox()
+        try:
+            # Set a variable
+            result1 = sandbox.execute("x = 42")
+            assert result1.exit_code == 0
+
+            # Use the variable in a separate execution
+            result2 = sandbox.execute("print(x * 2)")
+            assert result2.exit_code == 0
+            assert result2.output == "84"
+        finally:
+            sandbox.cleanup()
+
+    def test_function_does_not_persist(self) -> None:
+        """Test that functions do NOT persist (pickle limitation).
+
+        Functions cannot be pickled, so they don't persist across executions.
+        This is a known limitation - users must redefine functions each time.
+        """
+        sandbox = Sandbox()
+        try:
+            # Define a function
+            result1 = sandbox.execute("def square(n): return n * n")
+            assert result1.exit_code == 0
+
+            # Function should NOT persist (pickle can't serialize functions)
+            result2 = sandbox.execute("print(square(7))")
+            assert result2.exit_code != 0
+            assert "NameError" in result2.error
+        finally:
+            sandbox.cleanup()
+
+    def test_import_does_not_persist(self) -> None:
+        """Test that imports do NOT persist (pickle limitation).
+
+        Modules cannot be pickled, so imports don't persist across executions.
+        This is a known limitation - users must re-import modules each time.
+        """
+        sandbox = Sandbox()
+        try:
+            # Import a module
+            result1 = sandbox.execute("import math")
+            assert result1.exit_code == 0
+
+            # Import should NOT persist (pickle can't serialize modules)
+            result2 = sandbox.execute("print(int(math.pi * 100))")
+            assert result2.exit_code != 0
+            assert "NameError" in result2.error
+        finally:
+            sandbox.cleanup()
+
+    def test_reset_clears_state(self) -> None:
+        """Test that reset clears all state."""
+        sandbox = Sandbox()
+        try:
+            # Set a variable
+            result1 = sandbox.execute("x = 42; print(x)")
+            assert result1.output == "42"
+
+            # Reset the sandbox
+            sandbox.reset()
+
+            # Variable should no longer exist
+            result2 = sandbox.execute("print(x)")
+            assert result2.exit_code != 0
+            assert "NameError" in result2.error
+        finally:
+            sandbox.cleanup()
+
+    def test_multiple_variables_persist(self) -> None:
+        """Test that multiple variables persist together."""
+        sandbox = Sandbox()
+        try:
+            sandbox.execute("a = 1")
+            sandbox.execute("b = 2")
+            sandbox.execute("c = 3")
+
+            result = sandbox.execute("print(a + b + c)")
+            assert result.output == "6"
+        finally:
+            sandbox.cleanup()

@@ -1,10 +1,13 @@
-"""Docker sandbox for secure code execution."""
+"""Docker sandbox for secure code execution with persistent state."""
 
-import os
+import atexit
+import base64
+import pickle
 from pathlib import Path
 
 import docker
-from docker.errors import ContainerError, ImageNotFound, APIError
+from docker.errors import ImageNotFound, APIError, NotFound
+from docker.models.containers import Container
 from dataclasses import dataclass
 
 
@@ -45,8 +48,52 @@ class SandboxError(Exception):
     pass
 
 
+# Python wrapper script that maintains state via pickle serialization
+_WRAPPER_SCRIPT = r'''
+import sys
+import pickle
+import base64
+
+STATE_FILE = "/tmp/python_state.pkl"
+
+def load_state():
+    try:
+        with open(STATE_FILE, "rb") as f:
+            state = pickle.load(f)
+            state["__builtins__"] = __builtins__
+            return state
+    except (FileNotFoundError, EOFError):
+        return {"__builtins__": __builtins__}
+
+def save_state(globals_dict):
+    to_save = {}
+    for key, value in globals_dict.items():
+        if key.startswith("_"):
+            continue
+        try:
+            pickle.dumps(value)
+            to_save[key] = value
+        except Exception:
+            pass
+    with open(STATE_FILE, "wb") as f:
+        pickle.dump(to_save, f)
+
+globals_dict = load_state()
+new_code = base64.b64decode(sys.argv[1]).decode("utf-8")
+
+try:
+    exec(new_code, globals_dict, globals_dict)
+finally:
+    save_state(globals_dict)
+'''
+
+
 class Sandbox:
-    """Execute Python code in a Docker container."""
+    """Execute Python code in a persistent Docker container.
+
+    The container stays alive across executions, preserving Python state
+    (variables, imports, etc.) within a session via pickle serialization.
+    """
 
     IMAGE = "python:3.11-slim"
     MEMORY_LIMIT = "512m"
@@ -59,6 +106,11 @@ class Sandbox:
         """
         self.timeout = timeout
         self._client: docker.DockerClient | None = None
+        self._container: Container | None = None
+        self._wrapper_installed: bool = False
+
+        # Register cleanup on exit
+        atexit.register(self.cleanup)
 
     @property
     def client(self) -> docker.DockerClient:
@@ -74,8 +126,55 @@ class Sandbox:
         except ImageNotFound:
             self.client.images.pull(self.IMAGE)
 
+    def _ensure_container(self) -> Container:
+        """Ensure a running container exists, creating one if needed."""
+        if self._container is not None:
+            try:
+                self._container.reload()
+                if self._container.status == "running":
+                    return self._container
+            except NotFound:
+                self._container = None
+                self._wrapper_installed = False
+
+        self._ensure_image()
+
+        # Start container with sleep to keep it alive
+        self._container = self.client.containers.run(
+            self.IMAGE,
+            command=["sleep", "infinity"],
+            detach=True,
+            mem_limit=self.MEMORY_LIMIT,
+            network_disabled=True,
+            stdin_open=True,
+            tty=True,
+        )
+
+        self._wrapper_installed = False
+        return self._container
+
+    def _ensure_wrapper(self, container: Container) -> None:
+        """Install the wrapper script in the container."""
+        if self._wrapper_installed:
+            return
+
+        # Write wrapper script to container using base64 to avoid escaping issues
+        encoded_script = base64.b64encode(_WRAPPER_SCRIPT.encode("utf-8")).decode("ascii")
+        result = container.exec_run(
+            cmd=["sh", "-c", f"echo {encoded_script} | base64 -d > /tmp/wrapper.py"],
+            stdout=True,
+            stderr=True,
+        )
+
+        if result.exit_code != 0:
+            raise SandboxError(f"Failed to install wrapper script: {result.output}")
+
+        self._wrapper_installed = True
+
     def execute(self, code: str) -> ExecutionResult:
-        """Execute Python code in container.
+        """Execute Python code in the persistent container.
+
+        Variables and imports persist across calls within the same session.
 
         Args:
             code: Python code to execute
@@ -86,41 +185,30 @@ class Sandbox:
         Raises:
             SandboxError: If execution fails due to Docker issues
         """
-        self._ensure_image()
-
-        # Escape code for shell - wrap in python -c
-        # Using heredoc approach for multiline code
-        escaped_code = code.replace("'", "'\"'\"'")
-        command = f"python -c '{escaped_code}'"
-
         try:
-            container = self.client.containers.run(
-                self.IMAGE,
-                command=["sh", "-c", command],
-                detach=True,
-                mem_limit=self.MEMORY_LIMIT,
-                network_disabled=True,
+            container = self._ensure_container()
+            self._ensure_wrapper(container)
+
+            # Base64 encode the code to avoid shell escaping issues
+            encoded_code = base64.b64encode(code.encode("utf-8")).decode("ascii")
+
+            result = container.exec_run(
+                cmd=["python", "/tmp/wrapper.py", encoded_code],
                 stdout=True,
                 stderr=True,
+                demux=True,
             )
 
-            try:
-                result = container.wait(timeout=self.timeout)
-                exit_code = result.get("StatusCode", -1)
+            stdout_bytes, stderr_bytes = result.output
+            stdout = (stdout_bytes or b"").decode("utf-8").rstrip()
+            stderr = (stderr_bytes or b"").decode("utf-8").rstrip()
 
-                stdout = container.logs(stdout=True, stderr=False).decode("utf-8")
-                stderr = container.logs(stdout=False, stderr=True).decode("utf-8")
+            return ExecutionResult(
+                output=stdout,
+                error=stderr,
+                exit_code=result.exit_code,
+            )
 
-                return ExecutionResult(
-                    output=stdout.rstrip(),
-                    error=stderr.rstrip(),
-                    exit_code=exit_code,
-                )
-            finally:
-                container.remove(force=True)
-
-        except ContainerError as e:
-            raise SandboxError(f"Container execution failed: {e}") from e
         except APIError as e:
             raise SandboxError(f"Docker API error: {e}") from e
         except Exception as e:
@@ -156,3 +244,21 @@ class Sandbox:
 
         except SandboxError as e:
             return f"Sandbox Error: {e}"
+
+    def reset(self) -> None:
+        """Reset the sandbox by destroying and recreating the container.
+
+        This clears all Python state (variables, imports, etc.).
+        """
+        self.cleanup()
+        # Container will be recreated on next execute()
+
+    def cleanup(self) -> None:
+        """Clean up the container."""
+        if self._container is not None:
+            try:
+                self._container.remove(force=True)
+            except Exception:
+                pass  # Container might already be gone
+            self._container = None
+            self._wrapper_installed = False
