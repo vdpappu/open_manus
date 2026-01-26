@@ -97,20 +97,33 @@ class Sandbox:
 
     IMAGE = "python:3.11-slim"
     MEMORY_LIMIT = "512m"
+    CONTAINER_WORKSPACE = "/workspace"
 
-    def __init__(self, timeout: int = 30) -> None:
+    def __init__(self, timeout: int = 30, workspace_path: Path | None = None) -> None:
         """Initialize sandbox.
 
         Args:
             timeout: Max execution time in seconds
+            workspace_path: Host path to mount as /workspace in container.
+                           If None, defaults to ./workspace relative to cwd.
         """
         self.timeout = timeout
         self._client: docker.DockerClient | None = None
         self._container: Container | None = None
         self._wrapper_installed: bool = False
 
+        # Set up workspace
+        if workspace_path is None:
+            workspace_path = Path.cwd() / "workspace"
+        self.workspace_path = workspace_path.resolve()
+        self._ensure_workspace()
+
         # Register cleanup on exit
         atexit.register(self.cleanup)
+
+    def _ensure_workspace(self) -> None:
+        """Create workspace directory if it doesn't exist."""
+        self.workspace_path.mkdir(parents=True, exist_ok=True)
 
     @property
     def client(self) -> docker.DockerClient:
@@ -140,6 +153,7 @@ class Sandbox:
         self._ensure_image()
 
         # Start container with sleep to keep it alive
+        # Mount workspace directory
         self._container = self.client.containers.run(
             self.IMAGE,
             command=["sleep", "infinity"],
@@ -148,6 +162,13 @@ class Sandbox:
             network_disabled=True,
             stdin_open=True,
             tty=True,
+            volumes={
+                str(self.workspace_path): {
+                    "bind": self.CONTAINER_WORKSPACE,
+                    "mode": "rw",
+                }
+            },
+            working_dir=self.CONTAINER_WORKSPACE,
         )
 
         self._wrapper_installed = False
@@ -244,6 +265,68 @@ class Sandbox:
 
         except SandboxError as e:
             return f"Sandbox Error: {e}"
+
+    def run_bash(self, command: str) -> ExecutionResult:
+        """Run a bash command in the container.
+
+        Args:
+            command: Shell command to execute
+
+        Returns:
+            ExecutionResult with output, error, and exit code
+        """
+        try:
+            container = self._ensure_container()
+
+            result = container.exec_run(
+                cmd=["bash", "-c", command],
+                stdout=True,
+                stderr=True,
+                demux=True,
+                workdir=self.CONTAINER_WORKSPACE,
+            )
+
+            stdout_bytes, stderr_bytes = result.output
+            stdout = (stdout_bytes or b"").decode("utf-8").rstrip()
+            stderr = (stderr_bytes or b"").decode("utf-8").rstrip()
+
+            return ExecutionResult(
+                output=stdout,
+                error=stderr,
+                exit_code=result.exit_code,
+            )
+
+        except APIError as e:
+            raise SandboxError(f"Docker API error: {e}") from e
+        except Exception as e:
+            raise SandboxError(f"Unexpected error: {e}") from e
+
+    def validate_workspace_path(self, path: str) -> Path:
+        """Validate and resolve a path within the workspace.
+
+        Args:
+            path: Path relative to workspace or absolute within workspace
+
+        Returns:
+            Resolved absolute path on the host filesystem
+
+        Raises:
+            ValueError: If path escapes workspace
+        """
+        # Handle paths that start with /workspace (container paths)
+        if path.startswith(self.CONTAINER_WORKSPACE):
+            path = path[len(self.CONTAINER_WORKSPACE):].lstrip("/")
+
+        # Resolve the path relative to workspace
+        resolved = (self.workspace_path / path).resolve()
+
+        # Ensure it's within workspace
+        try:
+            resolved.relative_to(self.workspace_path)
+        except ValueError:
+            raise ValueError(f"Path '{path}' escapes workspace directory")
+
+        return resolved
 
     def reset(self) -> None:
         """Reset the sandbox by destroying and recreating the container.

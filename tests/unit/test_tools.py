@@ -1,8 +1,17 @@
 """Unit tests for tools."""
 
 import pytest
+from pathlib import Path
 
-from open_manus.tools import python_execute, get_tools, reset_sandbox
+from open_manus.tools import (
+    python_execute,
+    file_read,
+    file_write,
+    bash,
+    get_tools,
+    reset_sandbox,
+    _sandbox,
+)
 
 
 def docker_available() -> bool:
@@ -95,8 +104,136 @@ class TestGetTools:
         tools = get_tools()
         assert isinstance(tools, list)
 
-    def test_contains_python_execute(self) -> None:
-        """Test that python_execute is in the tools list."""
+    def test_contains_all_tools(self) -> None:
+        """Test that all tools are in the tools list."""
         tools = get_tools()
         tool_names = [t.name for t in tools]
         assert "python_execute" in tool_names
+        assert "file_read" in tool_names
+        assert "file_write" in tool_names
+        assert "bash" in tool_names
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(not docker_available(), reason="Docker not available")
+class TestFileTools:
+    """Tests for file_read and file_write tools."""
+
+    def test_file_write_and_read(self) -> None:
+        """Test writing and reading a file."""
+        # Write a file
+        result = file_write.invoke({"path": "test_file.txt", "content": "Hello, World!"})
+        assert "Successfully wrote" in result
+
+        # Read the file
+        result = file_read.invoke({"path": "test_file.txt"})
+        assert result == "Hello, World!"
+
+        # Clean up
+        workspace = _sandbox.workspace_path
+        (workspace / "test_file.txt").unlink()
+
+    def test_file_read_nonexistent(self) -> None:
+        """Test reading a file that doesn't exist."""
+        result = file_read.invoke({"path": "nonexistent_file.txt"})
+        assert "Error" in result
+        assert "does not exist" in result
+
+    def test_file_write_creates_directories(self) -> None:
+        """Test that file_write creates parent directories."""
+        result = file_write.invoke({
+            "path": "subdir/nested/test.txt",
+            "content": "nested content"
+        })
+        assert "Successfully wrote" in result
+
+        # Verify file exists
+        workspace = _sandbox.workspace_path
+        assert (workspace / "subdir" / "nested" / "test.txt").exists()
+
+        # Clean up
+        import shutil
+        shutil.rmtree(workspace / "subdir")
+
+    def test_file_path_escape_blocked(self) -> None:
+        """Test that paths escaping workspace are blocked."""
+        result = file_write.invoke({"path": "../escape.txt", "content": "bad"})
+        assert "Error" in result
+        assert "escapes workspace" in result
+
+    def test_file_read_directory_error(self) -> None:
+        """Test that reading a directory returns an error."""
+        # Create a directory
+        workspace = _sandbox.workspace_path
+        (workspace / "testdir").mkdir(exist_ok=True)
+
+        result = file_read.invoke({"path": "testdir"})
+        assert "Error" in result
+        assert "directory" in result
+
+        # Clean up
+        (workspace / "testdir").rmdir()
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(not docker_available(), reason="Docker not available")
+class TestBashTool:
+    """Tests for bash tool."""
+
+    def test_bash_ls(self) -> None:
+        """Test listing files with ls."""
+        # Create a test file first
+        file_write.invoke({"path": "bash_test.txt", "content": "test"})
+
+        result = bash.invoke({"command": "ls"})
+        assert "bash_test.txt" in result
+
+        # Clean up
+        workspace = _sandbox.workspace_path
+        (workspace / "bash_test.txt").unlink()
+
+    def test_bash_echo(self) -> None:
+        """Test echo command."""
+        result = bash.invoke({"command": "echo 'Hello from bash'"})
+        assert "Hello from bash" in result
+
+    def test_bash_python_script(self) -> None:
+        """Test running a Python script via bash."""
+        # Create a Python script
+        file_write.invoke({
+            "path": "hello.py",
+            "content": "print('Hello from Python!')"
+        })
+
+        result = bash.invoke({"command": "python hello.py"})
+        assert "Hello from Python!" in result
+
+        # Clean up
+        workspace = _sandbox.workspace_path
+        (workspace / "hello.py").unlink()
+
+    def test_bash_python_script_with_args(self) -> None:
+        """Test running a Python script with arguments."""
+        script = """
+import sys
+n = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+print(n * 2)
+"""
+        file_write.invoke({"path": "double.py", "content": script})
+
+        result = bash.invoke({"command": "python double.py 21"})
+        assert "42" in result
+
+        # Clean up
+        workspace = _sandbox.workspace_path
+        (workspace / "double.py").unlink()
+
+    def test_bash_error_command(self) -> None:
+        """Test that bash returns error for failing commands."""
+        result = bash.invoke({"command": "exit 1"})
+        assert "Error" in result
+
+    def test_bash_working_directory(self) -> None:
+        """Test that bash runs in /workspace."""
+        result = bash.invoke({"command": "pwd"})
+        assert "/workspace" in result

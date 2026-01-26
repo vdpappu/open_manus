@@ -12,7 +12,10 @@ _sandbox = Sandbox(timeout=30)
 def python_execute(code: str) -> str:
     """Execute Python code in a secure Docker container and return the output.
 
-    Variables and imports persist across calls within the same session.
+    Variables persist across calls within the same session.
+    Note: Imports and functions do NOT persist - redefine them each time.
+
+    The working directory is /workspace, which is shared with the host.
 
     Args:
         code: Python code to execute
@@ -23,9 +26,131 @@ def python_execute(code: str) -> str:
     return _sandbox.execute_safe(code)
 
 
+@tool
+def file_read(path: str) -> str:
+    """Read the contents of a file in the workspace.
+
+    Args:
+        path: Path to the file, relative to /workspace (e.g., "fib.py" or "src/main.py")
+
+    Returns:
+        The contents of the file, or an error message if the file doesn't exist
+    """
+    try:
+        resolved_path = _sandbox.validate_workspace_path(path)
+        if not resolved_path.exists():
+            return f"Error: File '{path}' does not exist"
+        if resolved_path.is_dir():
+            return f"Error: '{path}' is a directory, not a file"
+        return resolved_path.read_text()
+    except ValueError as e:
+        return f"Error: {e}"
+    except Exception as e:
+        return f"Error reading file: {e}"
+
+
+@tool
+def file_write(path: str, content: str) -> str:
+    """Write content to a file in the workspace.
+
+    Creates parent directories if they don't exist.
+    Overwrites the file if it already exists.
+
+    Args:
+        path: Path to the file, relative to /workspace (e.g., "fib.py" or "src/main.py")
+        content: Content to write to the file
+
+    Returns:
+        Success message or error message
+    """
+    try:
+        resolved_path = _sandbox.validate_workspace_path(path)
+        resolved_path.parent.mkdir(parents=True, exist_ok=True)
+        resolved_path.write_text(content)
+        return f"Successfully wrote to '{path}'"
+    except ValueError as e:
+        return f"Error: {e}"
+    except Exception as e:
+        return f"Error writing file: {e}"
+
+
+@tool
+def terminate(message: str) -> str:
+    """Signal that the task is complete and provide a final message to the user.
+
+    Use this tool when you have successfully completed the user's request.
+    Do NOT use this for errors or when you need more information - use ask_human instead.
+
+    Args:
+        message: A brief summary of what was accomplished
+
+    Returns:
+        The completion message (will be displayed to user and end the conversation turn)
+    """
+    return f"[TASK COMPLETE] {message}"
+
+
+@tool
+def ask_human(question: str) -> str:
+    """Ask the user for clarification or additional information.
+
+    Use this tool when:
+    - The request is ambiguous and you need clarification
+    - You need information that wasn't provided (file paths, preferences, etc.)
+    - You've tried multiple approaches and are stuck
+    - You're about to do something destructive and want confirmation
+
+    Do NOT use this for:
+    - Reporting errors (just state the error in your response)
+    - Asking permission for routine operations
+
+    Args:
+        question: The question to ask the user
+
+    Returns:
+        The user's response
+    """
+    # This is a placeholder - the actual interaction is handled by main.py
+    # When the agent calls this tool, main.py intercepts and prompts the user
+    return f"[WAITING FOR HUMAN] {question}"
+
+
+@tool
+def bash(command: str) -> str:
+    """Execute a shell command in the workspace directory.
+
+    Commands run inside the Docker container with /workspace as the working directory.
+    Use this for running scripts, listing files, or other shell operations.
+
+    Args:
+        command: Shell command to execute (e.g., "ls -la", "python fib.py 10")
+
+    Returns:
+        The command output (stdout and stderr combined), or error message
+    """
+    try:
+        result = _sandbox.run_bash(command)
+
+        if result.exit_code != 0:
+            if result.error:
+                return f"Error (exit code {result.exit_code}):\n{result.error}"
+            return f"Error: Command exited with code {result.exit_code}"
+
+        if result.error and result.output:
+            return f"STDERR:\n{result.error}\n\nSTDOUT:\n{result.output}"
+
+        if result.output:
+            return result.output
+
+        return "Command executed successfully (no output)"
+
+    except Exception as e:
+        return f"Error executing command: {e}"
+
+
 def get_tools() -> list:
     """Return list of available tools."""
-    return [python_execute]
+    return [python_execute, file_read, file_write, bash]
 
 
 def reset_sandbox() -> None:

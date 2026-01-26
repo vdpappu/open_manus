@@ -89,20 +89,20 @@ By the end of all phases, this project will have functional parity with OpenManu
 
 **Key insight:** Phase 2 transforms the agent from a "Python calculator" into a "coding assistant that works on your project folder."
 
-#### Milestone 2.1: Workspace + File Tools
+#### Milestone 2.1: Workspace + File Tools ✅
 - Mount local `./workspace` folder to container `/workspace`
 - Add `FileRead` tool - read file contents
 - Add `FileWrite` tool - create/overwrite files
 - Update prompts to encourage reusable code with clear interfaces
 
-**Done when:** "Create a reusable fibonacci function" → agent creates `/workspace/fib.py` with proper function signature, can run it with different arguments
+**Done when:** "Create a reusable fibonacci function" → agent creates `/workspace/fib.py` with proper function signature, can run it with different arguments ✅
 
-#### Milestone 2.2: Bash Tool
+#### Milestone 2.2: Bash Tool ✅
 - Add `Bash` tool - execute shell commands inside container
 - Commands run in `/workspace` directory
 - Capture stdout/stderr
 
-**Done when:** "List files in workspace" → agent uses `ls` command, "Run the fib script with argument 20" → agent uses `python fib.py 20`
+**Done when:** "List files in workspace" → agent uses `ls` command, "Run the fib script with argument 20" → agent uses `python fib.py 20` ✅
 
 #### Milestone 2.3: Control Tools
 - Add `Terminate` tool - signal task completion
@@ -249,7 +249,7 @@ Each phase will have:
 | Phase | Status | Notes |
 |-------|--------|-------|
 | Phase 1 | ✅ Complete | All 3 milestones done |
-| Phase 2 | Not Started | - |
+| Phase 2 | In Progress | 2.1 ✅, 2.2 ✅, 2.3 pending |
 | Phase 3 | Not Started | - |
 | Phase 4 | Not Started | - |
 | Phase 5 | Not Started | - |
