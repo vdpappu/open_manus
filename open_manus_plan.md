@@ -190,6 +190,11 @@ By the end of all phases, this project will have functional parity with OpenManu
 **Tech debt to address:**
 - Set explicit `recursion_limit` in `create_react_agent` for loop detection
 - Consider `ToolException` for structured error handling and auto-retry
+- Message history compression (reduce token usage from tool calls):
+  - Option 1: Compress before every write
+  - Option 2: Compress after N turns (sliding window)
+  - Option 3: On token threshold
+  - Option 4: Two-tier storage (hot/cold)
 
 #### Milestone 5.1: Task Decomposition
 - `Planning` tool that breaks complex tasks into subtasks
@@ -257,7 +262,7 @@ Each phase will have:
 |-------|--------|-------|
 | Phase 1 | ✅ Complete | All 3 milestones done |
 | Phase 2 | ✅ Complete | All 3 milestones done |
-| Phase 3 | Not Started | - |
+| Phase 3 | In Progress | 3.1 ✅, 3.2 pending, 3.3 pending |
 | Phase 4 | Not Started | - |
 | Phase 5 | Not Started | - |
 

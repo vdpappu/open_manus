@@ -6,7 +6,6 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, Interrupt
 from rich.console import Console
-from rich.markdown import Markdown
 from rich.panel import Panel
 
 from open_manus.agent import create_agent
@@ -29,13 +28,6 @@ def display_welcome() -> None:
             border_style="blue",
         )
     )
-
-
-def display_response(response: str) -> None:
-    """Display agent response with formatting."""
-    console.print()
-    console.print(Markdown(response))
-    console.print()
 
 
 def display_tool_call(tool_name: str, tool_args: dict) -> None:
@@ -64,7 +56,7 @@ def stream_agent(
     input_data: dict | Command,
     config: dict,
 ) -> tuple[list, Interrupt | None]:
-    """Stream agent execution, showing tool calls as they happen.
+    """Stream agent execution with token-by-token output.
 
     Args:
         agent: The compiled agent graph
@@ -76,25 +68,63 @@ def stream_agent(
     """
     result_messages: list = []
     interrupt_value: Interrupt | None = None
+    streaming_content = False
 
-    for event in agent.stream(input_data, config=config, stream_mode="updates"):
-        # Check for interrupt
-        if "__interrupt__" in event:
-            interrupts = event["__interrupt__"]
-            if interrupts:
-                interrupt_value = interrupts[0]
-            continue
+    # Use both "messages" (for tokens) and "updates" (for tool calls/interrupts)
+    for event in agent.stream(
+        input_data,
+        config=config,
+        stream_mode=["messages", "updates"],
+    ):
+        mode, data = event
 
-        # Process node outputs
-        for _node_name, node_output in event.items():
-            if "messages" in node_output:
-                for msg in node_output["messages"]:
-                    result_messages.append(msg)
+        if mode == "messages":
+            # Token streaming - data is (message_chunk, metadata)
+            msg_chunk, _metadata = data
+            # Only stream AI response text content (not tool calls)
+            if hasattr(msg_chunk, "content") and msg_chunk.content:
+                content = msg_chunk.content
+                # Content can be a string or list of content blocks
+                if isinstance(content, str) and content:
+                    if not streaming_content:
+                        streaming_content = True
+                    console.print(content, end="")
+                elif isinstance(content, list):
+                    for block in content:
+                        if isinstance(block, dict) and block.get("type") == "text":
+                            text = block.get("text", "")
+                            if text:
+                                if not streaming_content:
+                                    streaming_content = True
+                                console.print(text, end="")
 
-                    # Display tool calls as they happen
-                    if isinstance(msg, AIMessage) and msg.tool_calls:
-                        for tool_call in msg.tool_calls:
-                            display_tool_call(tool_call["name"], tool_call["args"])
+        elif mode == "updates":
+            # End streaming line if we were streaming
+            if streaming_content:
+                console.print()  # Newline after streamed content
+                streaming_content = False
+
+            # Check for interrupt
+            if "__interrupt__" in data:
+                interrupts = data["__interrupt__"]
+                if interrupts:
+                    interrupt_value = interrupts[0]
+                continue
+
+            # Process node outputs
+            for _node_name, node_output in data.items():
+                if "messages" in node_output:
+                    for msg in node_output["messages"]:
+                        result_messages.append(msg)
+
+                        # Display tool calls
+                        if isinstance(msg, AIMessage) and msg.tool_calls:
+                            for tool_call in msg.tool_calls:
+                                display_tool_call(tool_call["name"], tool_call["args"])
+
+    # Final newline if still streaming
+    if streaming_content:
+        console.print()
 
     return result_messages, interrupt_value
 
@@ -103,8 +133,8 @@ def run_agent(
     agent: CompiledStateGraph,
     user_message: str,
     config: dict,
-) -> str:
-    """Run the agent and return the response.
+) -> None:
+    """Run the agent, streaming output directly to console.
 
     Handles interrupts (ask_human) by prompting user and resuming.
 
@@ -112,15 +142,12 @@ def run_agent(
         agent: The compiled agent graph
         user_message: The user's input message
         config: Config with thread_id for checkpointing
-
-    Returns:
-        The agent's final response text
     """
     # Initial invocation with user message
     input_data: dict | Command = {"messages": [HumanMessage(content=user_message)]}
 
     while True:
-        messages, interrupt = stream_agent(agent, input_data, config)
+        _messages, interrupt = stream_agent(agent, input_data, config)
 
         if interrupt is not None:
             # Agent is asking for human input
@@ -138,11 +165,9 @@ def run_agent(
             # Resume with user's response
             input_data = Command(resume=user_response)
         else:
-            # No interrupt - agent completed
-            if messages:
-                last_message = messages[-1]
-                return last_message.content
-            return "No response generated."
+            # No interrupt - agent completed (output already streamed)
+            console.print()  # Final newline
+            return
 
 
 def main() -> None:
@@ -182,9 +207,8 @@ def main() -> None:
                 # Config with thread_id for checkpointing
                 config = {"configurable": {"thread_id": thread_id}}
 
-                console.print("[bold blue]Agent:[/bold blue]")
-                response = run_agent(agent, user_input, config)
-                display_response(response)
+                console.print("[bold blue]Agent:[/bold blue] ", end="")
+                run_agent(agent, user_input, config)
 
             except KeyboardInterrupt:
                 console.print("\n[dim]Interrupted. Type /quit to exit.[/dim]")
