@@ -121,6 +121,9 @@ By the end of all phases, this project will have functional parity with OpenManu
 - State persistence strategies
 - Self-management patterns
 
+**Tech debt to address:**
+- Refactor `ask_human` from manual message interception to native LangGraph `interrupt()` + checkpointer
+
 #### Milestone 3.1: Conversation Memory
 - Store conversation history
 - Implement context window management (truncation, summarization)
@@ -183,6 +186,10 @@ By the end of all phases, this project will have functional parity with OpenManu
 - Task decomposition strategies
 - Error recovery patterns
 - What makes agents production-ready
+
+**Tech debt to address:**
+- Set explicit `recursion_limit` in `create_react_agent` for loop detection
+- Consider `ToolException` for structured error handling and auto-retry
 
 #### Milestone 5.1: Task Decomposition
 - `Planning` tool that breaks complex tasks into subtasks
@@ -249,7 +256,7 @@ Each phase will have:
 | Phase | Status | Notes |
 |-------|--------|-------|
 | Phase 1 | ✅ Complete | All 3 milestones done |
-| Phase 2 | In Progress | 2.1 ✅, 2.2 ✅, 2.3 pending |
+| Phase 2 | ✅ Complete | All 3 milestones done |
 | Phase 3 | Not Started | - |
 | Phase 4 | Not Started | - |
 | Phase 5 | Not Started | - |

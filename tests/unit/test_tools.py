@@ -1,16 +1,18 @@
 """Unit tests for tools."""
 
+
 import pytest
-from pathlib import Path
 
 from open_manus.tools import (
-    python_execute,
+    _sandbox,
+    ask_human,
+    bash,
     file_read,
     file_write,
-    bash,
     get_tools,
+    python_execute,
     reset_sandbox,
-    _sandbox,
+    terminate,
 )
 
 
@@ -112,6 +114,8 @@ class TestGetTools:
         assert "file_read" in tool_names
         assert "file_write" in tool_names
         assert "bash" in tool_names
+        assert "terminate" in tool_names
+        assert "ask_human" in tool_names
 
 
 @pytest.mark.unit
@@ -237,3 +241,38 @@ print(n * 2)
         """Test that bash runs in /workspace."""
         result = bash.invoke({"command": "pwd"})
         assert "/workspace" in result
+
+
+@pytest.mark.unit
+class TestControlTools:
+    """Tests for terminate and ask_human control tools."""
+
+    def test_terminate_returns_marker(self) -> None:
+        """Test that terminate returns the completion marker."""
+        result = terminate.invoke({"message": "Task done"})
+        assert "[TASK COMPLETE]" in result
+        assert "Task done" in result
+
+    def test_terminate_with_detailed_message(self) -> None:
+        """Test terminate with a detailed completion message."""
+        result = terminate.invoke({
+            "message": "Created fib.py with fibonacci function. fib(10) = 55"
+        })
+        assert "[TASK COMPLETE]" in result
+        assert "fib.py" in result
+        assert "55" in result
+
+    def test_ask_human_returns_marker(self) -> None:
+        """Test that ask_human returns the waiting marker."""
+        result = ask_human.invoke({"question": "Which file?"})
+        assert "[WAITING FOR HUMAN]" in result
+        assert "Which file?" in result
+
+    def test_ask_human_with_detailed_question(self) -> None:
+        """Test ask_human with a detailed question."""
+        result = ask_human.invoke({
+            "question": "Which website should I scrape? What data format do you need?"
+        })
+        assert "[WAITING FOR HUMAN]" in result
+        assert "website" in result
+        assert "data format" in result

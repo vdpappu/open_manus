@@ -1,8 +1,8 @@
 # Phase 2 Progress
 
-## Current Milestone: 2.2 - Bash Tool
+## Current Milestone: 2.3 - Control Tools
 
-## Status: In Progress
+## Status: Complete
 
 ---
 
@@ -58,19 +58,27 @@
 
 ---
 
-## Milestone 2.3: Control Tools
+## Milestone 2.3: Control Tools ✅
 
 **Goal:** Agent knows when to stop and when to ask for help
 
 ### Tasks
-- [ ] Add Terminate tool
-- [ ] Add AskHuman tool
-- [ ] Update main.py to handle AskHuman interaction
-- [ ] Update prompts.py with control tool instructions
-- [ ] Add tests for control tools
-- [ ] Test: Agent uses Terminate after task completion
+- [x] Add Terminate tool
+- [x] Add AskHuman tool
+- [x] Update main.py to handle AskHuman interaction
+- [x] Update prompts.py with control tool instructions
+- [x] Add tests for control tools (4 new tests)
+- [ ] Test: Agent uses Terminate after task completion (manual testing)
 
 ### Notes
+
+- `terminate` tool returns `[TASK COMPLETE] message` marker
+- `ask_human` tool returns `[WAITING FOR HUMAN] question` marker
+- main.py intercepts ask_human calls and prompts user for input
+- User response replaces placeholder, agent continues with actual answer
+- Prompts updated with control tool guidance in decision table and dedicated sections
+- Implemented `agent.stream()` for real-time tool call feedback (replaces blocking spinner)
+- Fixed agent return type: `object` → `CompiledStateGraph`
 
 ---
 
@@ -92,5 +100,5 @@
 
 ## Test Summary
 
-- 39 unit tests passing
+- 43 unit tests passing (4 new for control tools)
 - 4 integration tests passing

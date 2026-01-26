@@ -150,11 +150,13 @@
 | 2025-01-21 | Use rich for CLI from start | Good UX without overhead |
 | 2025-01-22 | Use cross-region inference profile for Bedrock | Model ID: `us.anthropic.claude-sonnet-4-5-20250929-v1:0` |
 | 2025-01-22 | Use pytest markers for test flexibility | `unit`, `integration`, `slow` markers |
+| 2025-01-26 | Manual HITL now, native LangGraph HITL in Phase 3 | `ask_human` uses message interception; refactor to `interrupt()` + checkpointer in Phase 3 |
+| 2025-01-26 | Use `agent.stream()` for real-time tool feedback | Shows tool calls as they happen instead of blocking spinner |
 
 ---
 
 ## Next Action
 
-**Start Phase 2, Milestone 2.1: Tool Architecture**
+**Start Phase 3: Memory & State Management**
 
-Goal: Refactor code execution into tool-calling architecture with base Tool class/interface.
+Goal: Add conversation memory, task state persistence, and refactor to native LangGraph HITL.

@@ -150,7 +150,7 @@ def bash(command: str) -> str:
 
 def get_tools() -> list:
     """Return list of available tools."""
-    return [python_execute, file_read, file_write, bash]
+    return [python_execute, file_read, file_write, bash, terminate, ask_human]
 
 
 def reset_sandbox() -> None:
