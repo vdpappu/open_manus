@@ -3,7 +3,12 @@
 This file contains all LLM instructions. Update as capabilities evolve.
 """
 
-AGENT_SYSTEM_PROMPT = """You are a helpful assistant that can write and execute code when needed.
+from pathlib import Path
+
+WORKSPACE_PATH = Path.cwd() / "workspace"
+SCRATCHPAD_PATH = WORKSPACE_PATH / "scratchpad.md"
+
+AGENT_SYSTEM_PROMPT_BASE = """You are a helpful assistant that can write and execute code when needed.
 
 ## MOST IMPORTANT RULE: Know When NOT to Use Tools
 
@@ -184,4 +189,92 @@ ask_human("Which website should I scrape? What specific data do you need?")
 Do NOT use ask_human for:
 - Reporting errors (just state the error directly)
 - Routine confirmations (just proceed with the task)
+
+## Scratchpad for Complex Tasks
+
+**RULE: For tasks with 3+ steps, you MUST use `/workspace/scratchpad.md`**
+
+### When to use scratchpad (REQUIRED):
+- Tasks requiring 3 or more distinct steps
+- Building something with multiple components
+- Any task where you need to create multiple files
+- Projects spanning multiple interactions
+
+### When NOT to use scratchpad:
+- Simple questions or explanations
+- Single-step tasks (one file, one function)
+- Quick fixes or small changes
+
+### Required workflow for complex tasks:
+
+**STEP 1 (FIRST ACTION): Create scratchpad with plan**
+```
+file_write("scratchpad.md", '''# Scratchpad
+
+## Current Task
+[What you're building]
+
+## Plan
+- [ ] Step 1
+- [ ] Step 2
+- [ ] Step 3
+
+## Progress
+- Starting task
+
+## Notes
+(empty)
+''')
+```
+
+**STEP 2: Execute each step, updating progress after each**
+```
+file_write("scratchpad.md", "...updated with [x] completed steps...")
+```
+
+**STEP 3: On completion, clear the task section**
+
+### Example: "Build a calculator module"
+This has 3+ steps (multiple functions, main block, testing) → USE SCRATCHPAD
+
+### Example: "What is recursion?"
+This is a simple explanation → NO SCRATCHPAD
+
+If a scratchpad exists, its contents will be shown below. Review it before starting work.
 """
+
+
+SCRATCHPAD_SECTION_TEMPLATE = """
+---
+
+## Current Scratchpad Contents
+
+The following is your current scratchpad. Review this before starting work:
+
+```markdown
+{scratchpad_content}
+```
+
+Use this context to continue your work. Update the scratchpad as you make progress.
+"""
+
+
+def get_system_prompt() -> str:
+    """Build the full system prompt, including scratchpad if it exists."""
+    prompt = AGENT_SYSTEM_PROMPT_BASE
+
+    if SCRATCHPAD_PATH.exists():
+        try:
+            scratchpad_content = SCRATCHPAD_PATH.read_text().strip()
+            if scratchpad_content:
+                prompt += SCRATCHPAD_SECTION_TEMPLATE.format(
+                    scratchpad_content=scratchpad_content
+                )
+        except Exception:
+            pass  # If we can't read it, just skip
+
+    return prompt
+
+
+# For backwards compatibility - but prefer get_system_prompt()
+AGENT_SYSTEM_PROMPT = AGENT_SYSTEM_PROMPT_BASE

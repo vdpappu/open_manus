@@ -195,6 +195,6 @@ Phase 6 wraps existing functions with HTTP/WebSocket layer without major refacto
 
 ## Next Action
 
-**Complete Phase 3.3: Scratchpad Pattern**
+**Start Phase 4: Browser & External World**
 
-Goal: Agent maintains working document (`scratchpad.md`) for complex multi-step tasks.
+Goal: Add browser automation for web interaction (read-only first, then interactive).

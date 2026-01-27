@@ -1,8 +1,8 @@
 # Phase 3 Progress
 
-## Current Milestone: 3.2 - Persistent Checkpointing
+## Current Milestone: 3.3 - Scratchpad Pattern
 
-## Status: Complete
+## Status: Complete ✅
 
 ---
 
@@ -56,19 +56,25 @@
 
 ---
 
-## Milestone 3.3: Scratchpad Pattern
+## Milestone 3.3: Scratchpad Pattern ✅
 
 **Goal:** Agent maintains working document for complex tasks
 
 ### Tasks
-- [ ] Define scratchpad.md format
-- [ ] Update prompts for scratchpad-driven workflow
-- [ ] Agent reads scratchpad at task start
-- [ ] Agent updates scratchpad after actions
+- [x] Define scratchpad.md format
+- [x] Update prompts for scratchpad-driven workflow
+- [x] Implement dynamic prompt with `RunnableLambda`
+- [x] Auto-inject scratchpad content into system prompt
+- [x] Add tests for scratchpad (4 new tests)
 
 ### Notes
 
-*(Not started)*
+- **Approach:** Auto-inject (Option B) - scratchpad read on each turn, injected into prompt
+- **Location:** `workspace/scratchpad.md`
+- **Format:** Markdown with Current Task, Plan, Progress, Notes, Blockers sections
+- **Update mechanism:** Agent uses existing `file_write` tool
+- **Dynamic prompt:** Uses `RunnableLambda` to call `get_system_prompt()` on each invocation
+- **Human-readable:** User can also edit scratchpad directly
 
 ---
 
@@ -80,6 +86,8 @@
 - Prompts matter a lot - LLM will follow instructions literally (wrapping paragraphs in Python)
 - SqliteSaver is in separate package: `langgraph-checkpoint-sqlite`
 - Original 3.2 (task_state.json) was redundant with persistent checkpointing + 3.3 (scratchpad)
+- `RunnableLambda` enables dynamic prompts that re-evaluate on each invocation
+- Auto-inject pattern (like Claude Code's CLAUDE.md) is simpler than adding new tools
 
 ---
 
@@ -91,4 +99,4 @@
 
 ## Test Summary
 
-- 46 unit tests passing
+- 50 unit tests passing

@@ -3,13 +3,15 @@
 import sqlite3
 from pathlib import Path
 
+from langchain.agents import create_agent as langchain_create_agent
+from langchain.agents.middleware import dynamic_prompt
+from langchain.agents.middleware.types import ModelRequest
 from langchain_aws import ChatBedrock
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.prebuilt import create_react_agent
 
-from open_manus.prompts import AGENT_SYSTEM_PROMPT
+from open_manus.prompts import get_system_prompt
 from open_manus.tools import get_tools
 
 # Workspace and checkpoint paths
@@ -28,6 +30,12 @@ def _create_checkpointer() -> SqliteSaver:
 _checkpointer = _create_checkpointer()
 
 
+@dynamic_prompt
+def scratchpad_prompt(request: ModelRequest) -> str:
+    """Generate system prompt with scratchpad content on each invocation."""
+    return get_system_prompt()
+
+
 def create_agent() -> CompiledStateGraph:
     """Create and return the LangGraph agent with checkpointing enabled."""
     model = ChatBedrock(
@@ -37,10 +45,10 @@ def create_agent() -> CompiledStateGraph:
 
     tools = get_tools()
 
-    agent = create_react_agent(
+    agent = langchain_create_agent(
         model=model,
         tools=tools,
-        prompt=AGENT_SYSTEM_PROMPT,
+        middleware=[scratchpad_prompt],
         checkpointer=_checkpointer,
     )
 
