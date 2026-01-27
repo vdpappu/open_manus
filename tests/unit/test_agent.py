@@ -1,7 +1,8 @@
 """Unit tests for agent module."""
 
 import pytest
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph.state import CompiledStateGraph
 
 from open_manus.agent import create_agent, get_checkpointer
@@ -16,10 +17,10 @@ class TestAgent:
         agent = create_agent()
         assert isinstance(agent, CompiledStateGraph)
 
-    def test_get_checkpointer_returns_memory_saver(self) -> None:
-        """Test that get_checkpointer returns the MemorySaver instance."""
+    def test_get_checkpointer_returns_sqlite_saver(self) -> None:
+        """Test that get_checkpointer returns the SqliteSaver instance."""
         checkpointer = get_checkpointer()
-        assert isinstance(checkpointer, MemorySaver)
+        assert isinstance(checkpointer, SqliteSaver)
 
     def test_checkpointer_is_singleton(self) -> None:
         """Test that get_checkpointer returns the same instance."""
@@ -32,4 +33,4 @@ class TestAgent:
         agent = create_agent()
         # CompiledStateGraph with checkpointer has a checkpointer attribute
         assert agent.checkpointer is not None
-        assert isinstance(agent.checkpointer, MemorySaver)
+        assert isinstance(agent.checkpointer, BaseCheckpointSaver)

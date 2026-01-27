@@ -1,6 +1,7 @@
 """Main entry point for Open Manus agent."""
 
 import uuid
+from pathlib import Path
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph.state import CompiledStateGraph
@@ -13,6 +14,34 @@ from open_manus.tools import cleanup_sandbox, reset_sandbox
 
 console = Console()
 
+# Thread ID file for session persistence
+WORKSPACE_PATH = Path.cwd() / "workspace"
+THREAD_ID_FILE = WORKSPACE_PATH / ".thread_id"
+
+
+def get_or_create_thread_id() -> str:
+    """Load thread_id from file or create a new one.
+
+    This enables session resume across process restarts.
+    """
+    WORKSPACE_PATH.mkdir(parents=True, exist_ok=True)
+
+    if THREAD_ID_FILE.exists():
+        thread_id = THREAD_ID_FILE.read_text().strip()
+        if thread_id:
+            return thread_id
+
+    # Create new thread_id
+    thread_id = str(uuid.uuid4())
+    THREAD_ID_FILE.write_text(thread_id)
+    return thread_id
+
+
+def save_thread_id(thread_id: str) -> None:
+    """Save thread_id to file."""
+    WORKSPACE_PATH.mkdir(parents=True, exist_ok=True)
+    THREAD_ID_FILE.write_text(thread_id)
+
 
 def display_welcome() -> None:
     """Display welcome message."""
@@ -22,7 +51,7 @@ def display_welcome() -> None:
             "AI agent that solves problems by writing and executing Python code.\n\n"
             "Commands:\n"
             "  [dim]/quit[/dim]  - Exit the agent\n"
-            "  [dim]/clear[/dim] - Reset conversation history\n"
+            "  [dim]/new[/dim]   - Start new session\n"
             "  [dim]/reset[/dim] - Reset Python environment (clears variables)",
             title="Welcome",
             border_style="blue",
@@ -178,8 +207,9 @@ def main() -> None:
     agent = create_agent()
     console.print("[green]Agent ready![/green]\n")
 
-    # Thread ID for checkpointing - each conversation has a unique ID
-    thread_id = str(uuid.uuid4())
+    # Thread ID for checkpointing - persisted to file for session resume
+    thread_id = get_or_create_thread_id()
+    console.print(f"[dim]Session: {thread_id[:8]}...[/dim]\n")
 
     try:
         while True:
@@ -193,10 +223,11 @@ def main() -> None:
                     console.print("[dim]Goodbye![/dim]")
                     break
 
-                if user_input.lower() == "/clear":
+                if user_input.lower() in ("/new", "/clear"):
                     # Start a new conversation with fresh thread_id
                     thread_id = str(uuid.uuid4())
-                    console.print("[dim]Conversation cleared.[/dim]\n")
+                    save_thread_id(thread_id)
+                    console.print(f"[dim]New session: {thread_id[:8]}...[/dim]\n")
                     continue
 
                 if user_input.lower() == "/reset":

@@ -1,15 +1,31 @@
 """LangGraph agent definition for Open Manus."""
 
+import sqlite3
+from pathlib import Path
+
 from langchain_aws import ChatBedrock
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import create_react_agent
 
 from open_manus.prompts import AGENT_SYSTEM_PROMPT
 from open_manus.tools import get_tools
 
+# Workspace and checkpoint paths
+WORKSPACE_PATH = Path.cwd() / "workspace"
+CHECKPOINT_DB_PATH = WORKSPACE_PATH / ".checkpoints.db"
+
+
+def _create_checkpointer() -> SqliteSaver:
+    """Create SQLite checkpointer for persistent conversation storage."""
+    WORKSPACE_PATH.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(CHECKPOINT_DB_PATH), check_same_thread=False)
+    return SqliteSaver(conn)
+
+
 # Module-level checkpointer for conversation persistence
-_checkpointer = MemorySaver()
+_checkpointer = _create_checkpointer()
 
 
 def create_agent() -> CompiledStateGraph:
@@ -31,6 +47,6 @@ def create_agent() -> CompiledStateGraph:
     return agent
 
 
-def get_checkpointer() -> MemorySaver:
+def get_checkpointer() -> BaseCheckpointSaver:
     """Return the checkpointer instance for external access."""
     return _checkpointer

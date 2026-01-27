@@ -1,6 +1,6 @@
 # Phase 3 Progress
 
-## Current Milestone: 3.1 - Conversation Memory
+## Current Milestone: 3.2 - Persistent Checkpointing
 
 ## Status: Complete
 
@@ -23,11 +23,31 @@
 
 ### Notes
 
-- Checkpointer: Using `MemorySaver` (in-memory), can swap to `SqliteSaver` or `PostgresSaver` later
 - Interrupt flow: `interrupt()` pauses graph → main.py prompts user → `Command(resume=response)` continues
 - Thread ID: Each conversation gets unique UUID, `/clear` generates new thread_id
 - Streaming: Dual mode `["messages", "updates"]` for token streaming + tool call display
 - Prompt fix: Added "MOST IMPORTANT RULE" section to prevent LLM from wrapping knowledge answers in Python code
+
+---
+
+## Milestone 3.2: Persistent Checkpointing ✅
+
+**Goal:** Conversation survives process restart
+
+### Tasks
+- [x] Swap MemorySaver → SqliteSaver
+- [x] Persist thread_id to workspace/.thread_id file
+- [x] Show session ID on startup
+- [x] Update tests for SqliteSaver
+- [ ] Manual test: session resume across restarts
+
+### Notes
+
+- Checkpointer: `SqliteSaver` with SQLite DB at `workspace/.checkpoints.db`
+- Thread ID persisted to `workspace/.thread_id`
+- On startup: loads existing thread_id or creates new one
+- `/clear` creates new thread_id and saves to file
+- Added `langgraph-checkpoint-sqlite` dependency
 
 ### Deferred to Phase 5
 
@@ -36,30 +56,15 @@
 
 ---
 
-## Milestone 3.2: Task State File
+## Milestone 3.3: Scratchpad Pattern
 
-**Goal:** Agent maintains task_state.json for session resume
-
-### Tasks
-- [ ] Create task_state.json schema
-- [ ] Agent writes state at key checkpoints
-- [ ] Agent reads state on session start
-- [ ] Handle mid-task interruption and resume
-
-### Notes
-
-*(Not started)*
-
----
-
-## Milestone 3.3: The Todo Pattern
-
-**Goal:** Agent maintains todo.md for complex tasks
+**Goal:** Agent maintains working document for complex tasks
 
 ### Tasks
-- [ ] Add todo.md read/write capability
-- [ ] Update prompts for todo-driven workflow
-- [ ] Agent updates todo after each action
+- [ ] Define scratchpad.md format
+- [ ] Update prompts for scratchpad-driven workflow
+- [ ] Agent reads scratchpad at task start
+- [ ] Agent updates scratchpad after actions
 
 ### Notes
 
@@ -73,6 +78,8 @@
 - LangGraph's `stream_mode` can take multiple modes as a list
 - Claude returns content as list of blocks `[{type: "text"}, {type: "tool_use"}]` during streaming
 - Prompts matter a lot - LLM will follow instructions literally (wrapping paragraphs in Python)
+- SqliteSaver is in separate package: `langgraph-checkpoint-sqlite`
+- Original 3.2 (task_state.json) was redundant with persistent checkpointing + 3.3 (scratchpad)
 
 ---
 
@@ -84,4 +91,4 @@
 
 ## Test Summary
 
-- 46 unit tests passing (4 new for agent/checkpointing)
+- 46 unit tests passing
