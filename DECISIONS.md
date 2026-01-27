@@ -113,6 +113,41 @@
 
 ---
 
+## Session Management Architecture
+
+### Current (CLI - Phases 1-5)
+
+| Aspect | Implementation |
+|--------|----------------|
+| Session ID | Auto-generated UUID, persisted to `workspace/.thread_id` |
+| Checkpointing | SqliteSaver at `workspace/.checkpoints.db` |
+| Resume | Auto-loads last session on startup |
+| New Session | `/clear` command creates new thread_id |
+
+**Design rationale:** Single-user CLI, auto-resume is convenient. User can start fresh with `/clear`.
+
+### Future (API - Phase 6)
+
+| Aspect | Implementation |
+|--------|----------------|
+| Session ID | Client-provided or server-generated |
+| Checkpointing | PostgreSQL or Redis for production scale |
+| Resume | Client sends `session_id` to fetch existing session |
+| New Session | Omit `session_id` in request |
+
+**Pattern:** Client negotiates session. Server fetches from persistent checkpointer or creates new.
+
+### Why This Matters
+
+The current architecture is API-ready:
+- `create_agent()` returns graph - usable by CLI or API
+- `stream_agent()` decoupled from input source
+- Thread ID + SqliteSaver provides foundation for session management
+
+Phase 6 wraps existing functions with HTTP/WebSocket layer without major refactoring.
+
+---
+
 ## What We Explicitly Avoided
 
 | Anti-pattern | Why |
@@ -152,11 +187,14 @@
 | 2025-01-22 | Use pytest markers for test flexibility | `unit`, `integration`, `slow` markers |
 | 2025-01-26 | Manual HITL now, native LangGraph HITL in Phase 3 | `ask_human` uses message interception; refactor to `interrupt()` + checkpointer in Phase 3 |
 | 2025-01-26 | Use `agent.stream()` for real-time tool feedback | Shows tool calls as they happen instead of blocking spinner |
+| 2025-01-27 | Swap MemorySaver → SqliteSaver for persistent checkpointing | Conversation survives process restart |
+| 2025-01-27 | Persist thread_id to file for session resume | `workspace/.thread_id` enables auto-resume on startup |
+| 2025-01-27 | Add Phase 6 for API layer | Keep CLI-first through Phase 5, add API/WebSocket layer in Phase 6 |
 
 ---
 
 ## Next Action
 
-**Start Phase 3: Memory & State Management**
+**Start Phase 4: Browser & External World**
 
-Goal: Add conversation memory, task state persistence, and refactor to native LangGraph HITL.
+Goal: Add browser automation for web interaction (read-only first, then interactive).

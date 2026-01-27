@@ -5,7 +5,6 @@ import pytest
 
 from open_manus.tools import (
     _sandbox,
-    ask_human,
     bash,
     file_read,
     file_write,
@@ -262,17 +261,12 @@ class TestControlTools:
         assert "fib.py" in result
         assert "55" in result
 
-    def test_ask_human_returns_marker(self) -> None:
-        """Test that ask_human returns the waiting marker."""
-        result = ask_human.invoke({"question": "Which file?"})
-        assert "[WAITING FOR HUMAN]" in result
-        assert "Which file?" in result
+    def test_ask_human_in_tools_list(self) -> None:
+        """Test that ask_human is included in tools list.
 
-    def test_ask_human_with_detailed_question(self) -> None:
-        """Test ask_human with a detailed question."""
-        result = ask_human.invoke({
-            "question": "Which website should I scrape? What data format do you need?"
-        })
-        assert "[WAITING FOR HUMAN]" in result
-        assert "website" in result
-        assert "data format" in result
+        Note: ask_human uses interrupt() which requires graph context,
+        so it can only be fully tested via integration tests.
+        """
+        tools = get_tools()
+        tool_names = [t.name for t in tools]
+        assert "ask_human" in tool_names

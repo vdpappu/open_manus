@@ -121,30 +121,27 @@ By the end of all phases, this project will have functional parity with OpenManu
 - State persistence strategies
 - Self-management patterns
 
-**Tech debt to address:**
-- Refactor `ask_human` from manual message interception to native LangGraph `interrupt()` + checkpointer
+#### Milestone 3.1: Conversation Memory ✅
+- Add checkpointer for conversation persistence
+- Refactor ask_human to native `interrupt()` pattern
+- Implement token streaming with `stream_mode=["messages", "updates"]`
 
-#### Milestone 3.1: Conversation Memory
-- Store conversation history
-- Implement context window management (truncation, summarization)
-- Handle long-running conversations without losing important context
+**Done when:** Conversation persists within session, interrupt flow works natively
 
-**Done when:** Agent remembers what it did 20 turns ago (or has summarized it)
+#### Milestone 3.2: Persistent Checkpointing
+- Swap MemorySaver → SqliteSaver for disk persistence
+- Persist thread_id to file for session resume
+- Conversation survives process restart
 
-#### Milestone 3.2: Task State File
-- Agent maintains `task_state.json` in workspace
-- Tracks: current task, completed steps, pending steps, blockers
-- Agent reads state file at start of each session
+**Done when:** Kill script mid-conversation, restart, agent resumes exactly where it left off
 
-**Done when:** Kill script mid-task, restart, agent resumes exactly where it left off
+#### Milestone 3.3: Scratchpad Pattern
+- Agent maintains a working document (scratchpad.md) for complex tasks
+- Contains: current task, plan, progress, notes, blockers
+- Human-readable, agent-writable
+- Feeds into Phase 5 planning capabilities
 
-#### Milestone 3.3: The Todo Pattern
-- Agent maintains `todo.md` for complex tasks
-- Before each action: read todo, decide next step
-- After each action: update todo with progress
-- Human-readable progress tracking
-
-**Done when:** Agent working on "build a calculator app" maintains clear todo showing progress
+**Done when:** Agent working on "build a calculator app" maintains clear scratchpad showing progress
 
 ---
 
@@ -190,6 +187,11 @@ By the end of all phases, this project will have functional parity with OpenManu
 **Tech debt to address:**
 - Set explicit `recursion_limit` in `create_react_agent` for loop detection
 - Consider `ToolException` for structured error handling and auto-retry
+- Message history compression (reduce token usage from tool calls):
+  - Option 1: Compress before every write
+  - Option 2: Compress after N turns (sliding window)
+  - Option 3: On token threshold
+  - Option 4: Two-tier storage (hot/cold)
 
 #### Milestone 5.1: Task Decomposition
 - `Planning` tool that breaks complex tasks into subtasks
@@ -218,6 +220,39 @@ By the end of all phases, this project will have functional parity with OpenManu
 - Clean handoff between sessions via state files
 
 **Done when:** "Build me a personal portfolio site" works across multiple sessions with interruptions
+
+---
+
+### Phase 6: API & Server Layer
+**Goal:** Expose agent as a service for multi-user, multi-session deployments.
+
+**What you'll learn:**
+- Server architecture for long-running agents
+- Session management patterns
+- Real-time streaming over WebSockets
+
+**Note:** CLI remains the primary interface through Phase 5. Phase 6 adds API layer on top of existing capabilities.
+
+#### Milestone 6.1: REST API
+- FastAPI/Flask wrapper around existing agent functions
+- Session management via client-provided `session_id`
+- Endpoints: create session, send message, get history
+
+**Done when:** Can interact with agent via `curl` or Postman
+
+#### Milestone 6.2: WebSocket Streaming
+- Real-time token streaming over WebSocket
+- Progress updates for long-running tasks
+- Connection lifecycle management
+
+**Done when:** Web client receives streamed responses in real-time
+
+#### Milestone 6.3: Multi-User Support
+- Session isolation per user
+- Concurrent session handling
+- Basic auth/API key support
+
+**Done when:** Multiple users can have independent conversations simultaneously
 
 ---
 
@@ -257,9 +292,10 @@ Each phase will have:
 |-------|--------|-------|
 | Phase 1 | ✅ Complete | All 3 milestones done |
 | Phase 2 | ✅ Complete | All 3 milestones done |
-| Phase 3 | Not Started | - |
-| Phase 4 | Not Started | - |
-| Phase 5 | Not Started | - |
+| Phase 3 | ✅ Complete | All 3 milestones done |
+| Phase 4 | Not Started | Browser & External World |
+| Phase 5 | Not Started | Planning & Reliability |
+| Phase 6 | Not Started | API & Server Layer |
 
 ---
 

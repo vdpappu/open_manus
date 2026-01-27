@@ -1,6 +1,7 @@
 """Tools for the Open Manus agent."""
 
 from langchain_core.tools import tool
+from langgraph.types import interrupt
 
 from open_manus.sandbox import Sandbox
 
@@ -110,9 +111,10 @@ def ask_human(question: str) -> str:
     Returns:
         The user's response
     """
-    # This is a placeholder - the actual interaction is handled by main.py
-    # When the agent calls this tool, main.py intercepts and prompts the user
-    return f"[WAITING FOR HUMAN] {question}"
+    # interrupt() pauses graph execution and returns control to the caller
+    # The caller (main.py) gets the question, prompts user, and resumes with response
+    response = interrupt(question)
+    return response
 
 
 @tool
