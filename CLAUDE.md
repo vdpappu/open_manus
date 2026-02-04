@@ -16,7 +16,7 @@ Manus-like AI agent built with LangGraph. Learning project with production-quali
 | File | Purpose |
 |------|---------|
 | `DECISIONS.md` | Tech stack, architecture decisions |
-| `open_manus_plan.md` | 5-phase plan, **current status table** |
+| `open_manus_plan.md` | 6-phase plan, **current status table** |
 | `docs/phase_N_plan.md` | Phase implementation details |
 | `progress/phase_N_progress.md` | Phase progress, blockers, learnings |
 
@@ -28,7 +28,7 @@ LangGraph, AWS Bedrock (Claude), uv, docker-py, structlog, Pydantic Settings, py
 
 ```bash
 uv sync                      # Install dependencies
-uv run python -m open_manus  # Run agent
+uv run open_manus            # Run agent
 uv run pytest                # Run tests
 uv run ruff check .          # Lint
 uv run ruff format .         # Format
@@ -85,3 +85,14 @@ Evolves with phases. Don't create folders until needed.
 3. Run tests to verify nothing broken
 4. Work on current milestone
 5. Update progress when done
+
+## Claude Code Best Practices
+
+**Read and follow:** @.claude/claude-code-best-practices.md
+
+This file contains guidelines for effective Claude Code sessions. Key behaviors:
+- Nudge user (suggestively, not demandingly) when best practices are being skipped
+- Assess task complexity and suggest Plan Mode for complex work
+- Request verification criteria for non-trivial features
+- Suggest `/clear` after repeated failed corrections or when switching tasks
+- Let user be the ultimate decision-maker - these are suggestions, not requirements

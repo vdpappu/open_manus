@@ -3,6 +3,7 @@
 from langchain_core.tools import tool
 from langgraph.types import interrupt
 
+from open_manus.browser import cleanup_browser, get_browser_session
 from open_manus.sandbox import Sandbox
 
 # Module-level sandbox instance with persistent state across executions
@@ -150,9 +151,55 @@ def bash(command: str) -> str:
         return f"Error executing command: {e}"
 
 
+@tool
+def browser_use(task: str) -> str:
+    """Complete a browser task using AI-powered web automation.
+
+    Use this tool for ANY web-related tasks:
+    - Navigating to websites
+    - Reading web content
+    - Searching the web
+    - Extracting information from pages
+    - Interacting with web forms (clicking, typing)
+
+    The browser agent will autonomously:
+    - Navigate to the appropriate website
+    - Find and extract the requested information
+    - Handle popups, cookie banners, etc.
+    - Return the result
+
+    Args:
+        task: Natural language description of what to do
+              Examples:
+              - "Go to news.ycombinator.com and get the title of the top post"
+              - "Search Google for 'Python tutorials' and list the first 5 results"
+              - "Go to weather.com and find the temperature in San Francisco"
+
+    Returns:
+        The result of the browser task, or an error message if it fails
+    """
+    import logging
+
+    logger = logging.getLogger(__name__)
+    logger.info(f"[browser_use tool] Called with task: {task[:100]}...")
+
+    try:
+        session = get_browser_session()
+        logger.info("[browser_use tool] Got session, calling run_task...")
+        result = session.run_task(task)
+        logger.info(f"[browser_use tool] Result: {result[:200] if result else 'None'}...")
+        return result
+    except Exception as e:
+        logger.error(f"[browser_use tool] Error: {e}")
+        import traceback
+
+        logger.error(traceback.format_exc())
+        return f"Browser error: {e}"
+
+
 def get_tools() -> list:
     """Return list of available tools."""
-    return [python_execute, file_read, file_write, bash, terminate, ask_human]
+    return [python_execute, file_read, file_write, bash, browser_use, terminate, ask_human]
 
 
 def reset_sandbox() -> None:
@@ -161,5 +208,6 @@ def reset_sandbox() -> None:
 
 
 def cleanup_sandbox() -> None:
-    """Clean up the sandbox container."""
+    """Clean up the sandbox container and browser."""
     _sandbox.cleanup()
+    cleanup_browser()

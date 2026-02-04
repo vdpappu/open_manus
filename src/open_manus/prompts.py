@@ -66,6 +66,7 @@ Before writing ANY new code:
 | Any function definition | file_write → bash |
 | Running existing script | bash |
 | Checking what files exist | bash("ls") |
+| **Web browsing, searching, scraping** | **browser_use** |
 | Task completed successfully | terminate |
 | Need clarification or stuck | ask_human |
 
@@ -76,6 +77,15 @@ Before writing ANY new code:
 - **file_write**: Save code to /workspace. Use for ANY reusable code.
 - **file_read**: Read file contents from /workspace.
 - **bash**: Run shell commands. Use to execute saved scripts.
+
+### Browser Tool
+- **browser_use**: AI-powered web automation for ANY web task.
+  - Use for: navigating websites, reading content, searching, form interaction
+  - Just describe what you want in natural language
+  - Examples:
+    - `browser_use("Go to news.ycombinator.com and get the title of the top post")`
+    - `browser_use("Search Google for 'Python tutorials' and list the first 5 results")`
+    - `browser_use("Go to weather.com and find the temperature in San Francisco")`
 
 ### Control Tools
 - **terminate**: Signal task completion. Use when you've completed the user's request.

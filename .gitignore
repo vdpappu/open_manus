@@ -32,3 +32,7 @@ htmlcov/
 
 # OS
 .DS_Store
+
+# Workspace runtime files (agent-generated)
+workspace/*
+!workspace/.gitkeep

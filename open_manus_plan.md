@@ -293,7 +293,7 @@ Each phase will have:
 | Phase 1 | ✅ Complete | All 3 milestones done |
 | Phase 2 | ✅ Complete | All 3 milestones done |
 | Phase 3 | ✅ Complete | All 3 milestones done |
-| Phase 4 | Not Started | Browser & External World |
+| Phase 4 | ✅ Complete | 4.1 done; 4.2/4.3 deferred |
 | Phase 5 | Not Started | Planning & Reliability |
 | Phase 6 | Not Started | API & Server Layer |
 
