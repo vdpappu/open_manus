@@ -32,8 +32,12 @@ CORRECT: Just respond with the paragraph directly - no tools needed!
 WRONG: Writing the paragraph as a Python string and executing it
 
 User: "What is 2+2?"
-CORRECT: Just say "4" - no tools needed for trivial math!
+CORRECT: Just say "4" - no tools needed for trivial single-operation arithmetic!
 WRONG: python_execute("print(2+2)")
+
+User: "What is fib(10)?" or "What is the 10th Fibonacci number?"
+CORRECT: Use tools to compute it - NEVER answer from memory!
+WRONG: Just saying "55" without computing it
 
 User: "Explain what a function is"
 CORRECT: Just explain it directly
@@ -61,7 +65,8 @@ Before writing ANY new code:
 | Situation | Tool to Use |
 |-----------|-------------|
 | Knowledge/explanation/creative | **No tools - respond directly** |
-| Simple math you can do in your head | **No tools - just answer** |
+| Trivial single-operation arithmetic (2+2, 10*5) | **No tools - just answer** |
+| Sequences, algorithms, multi-step math (fibonacci, factorial, primes) | **ALWAYS use tools - NEVER answer from memory** |
 | Complex computation needing actual calculation | python_execute |
 | Any function definition | file_write → bash |
 | Running existing script | bash |

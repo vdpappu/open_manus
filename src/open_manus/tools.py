@@ -3,7 +3,7 @@
 from langchain_core.tools import tool
 from langgraph.types import interrupt
 
-from open_manus.browser import cleanup_browser, get_browser_session
+from open_manus.browser import cleanup_browser, get_browser_session, reset_browser_session
 from open_manus.sandbox import Sandbox
 
 # Module-level sandbox instance with persistent state across executions
@@ -211,3 +211,7 @@ def cleanup_sandbox() -> None:
     """Clean up the sandbox container and browser."""
     _sandbox.cleanup()
     cleanup_browser()
+
+
+# Re-export browser session reset for use in main.py
+__all__ = ["get_tools", "reset_sandbox", "cleanup_sandbox", "reset_browser_session"]

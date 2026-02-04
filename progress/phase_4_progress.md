@@ -1,7 +1,5 @@
 # Phase 4 Progress
 
-## Current Milestone: 4.1 - Browser Tool Integration
-
 ## Status: Complete ✅
 
 ---
@@ -19,57 +17,66 @@
 - [x] Configure browser-use with AWS Bedrock (boto3 session for credentials)
 - [x] Update prompts to include browser tool guidance
 - [x] Update main.py to display browser tool calls
-- [x] Fix CDP disconnection issue (fresh browser per task)
 - [x] Add unit tests (3 tests)
 - [x] Add integration tests (3 tests)
 - [x] Manual test: "Summarize the top post on Hacker News" ✅
 
+---
+
+## Milestone 4.2: Browser Session Management ✅
+
+**Goal:** Manage browser lifecycle efficiently across multiple tasks.
+
+### Tasks
+- [x] Implement browser session reuse with `keep_alive=True`
+- [x] Add browser cleanup on `/quit` and `/new` commands
+- [x] Handle browser crashes gracefully (CDP disconnection detection)
+- [x] Add timeout handling (120s default, configurable)
+
+### Implementation Notes
+- Browser created with `keep_alive=True` for session reuse
+- `reset_browser_session()` called on `/new` command
+- CDP disconnection errors trigger automatic browser reset
+- `asyncio.wait_for()` wraps agent.run() with timeout
+
+---
+
+## Milestone 4.3: Advanced Browser Capabilities ✅
+
+**Goal:** Enable complex browser interactions and multi-step workflows.
+
+### Tasks
+- [x] Enable headless mode configuration (`BROWSER_HEADLESS` env var)
+- [x] Add screenshot capture infrastructure (`BROWSER_SCREENSHOTS` env var)
+- [x] Support authentication flows (`BROWSER_STORAGE_STATE` env var)
+- [x] Add browser task history/logging (`get_browser_task_history()`)
+
 ### Implementation Notes
 
-**Architecture:**
-- `browser.py`: BrowserSession class wraps browser-use Agent
-- Uses AWS Bedrock Claude (us.anthropic.claude-sonnet-4-5-20250929-v1:0) as the LLM
-- boto3.Session passed to ChatAWSBedrock for credential handling
-- Fresh browser created per task (browser-use resets after Agent.run())
+**Environment variables:**
+```bash
+BROWSER_HEADLESS=true      # Run browser without visible window
+BROWSER_SCREENSHOTS=true   # Save screenshots on success/error
+BROWSER_STORAGE_STATE=true # Persist cookies across sessions
+```
 
-**Key files:**
-- `src/open_manus/browser.py` - BrowserSession wrapper
-- `src/open_manus/tools.py` - browser_use tool
-- `tests/unit/test_tools.py` - TestBrowserTool class
-- `tests/integration/test_browser.py` - Browser integration tests
+**Task history:**
+- Records last 50 tasks with timestamp, duration, success/error
+- Accessible via `get_browser_task_history()`
 
----
-
-## Milestone 4.2: Browser Session Management
-
-**Status:** Deferred
-
-Per-conversation browser reuse deferred - current per-task approach works fine.
-
----
-
-## Milestone 4.3: Advanced Browser Capabilities
-
-**Status:** Deferred
-
-Headless mode, screenshots, auth flows deferred to future iteration.
+**Note:** Screenshot capture and storage state persistence are infrastructure-ready
+but depend on browser-use exposing underlying Playwright context.
 
 ---
 
 ## Learnings
 
 - browser-use has its own `ChatAWSBedrock` class at `browser_use.llm.aws.chat_bedrock`
-- browser-use's ChatAWSBedrock needs boto3 Session passed explicitly (doesn't read ~/.aws/credentials automatically)
-- browser-use Agent resets/closes browser after `agent.run()` completes
-- Must create fresh Browser() for each task to avoid CDP disconnection errors
-- Sub-agent pattern works well: main agent delegates browser tasks to browser-use's specialized agent
-- SSL certificate warnings for browser extensions are cosmetic - browsing still works
-
----
-
-## Blockers
-
-*(None)*
+- browser-use's ChatAWSBedrock needs boto3 Session passed explicitly
+- Browser `keep_alive=True` allows session reuse across tasks
+- CDP disconnection errors need to be caught and trigger browser reset
+- `asyncio.wait_for()` provides timeout for async operations
+- Environment variables are good for runtime configuration
 
 ---
 
