@@ -34,10 +34,12 @@
 - [x] Add timeout handling (120s default, configurable)
 
 ### Implementation Notes
-- Browser created with `keep_alive=True` for session reuse
+- Browser created with `keep_alive=False` to avoid asyncio deadlock (browser-use PR #3794)
+- Fresh browser instance created for each task
+- `self._browser = None` reset after each task completes
 - `reset_browser_session()` called on `/new` command
-- CDP disconnection errors trigger automatic browser reset
 - `asyncio.wait_for()` wraps agent.run() with timeout
+- Model: `us.anthropic.claude-sonnet-4-5-20250929-v1:0` with `use_judge=False`
 
 ---
 
@@ -73,10 +75,24 @@ but depend on browser-use exposing underlying Playwright context.
 
 - browser-use has its own `ChatAWSBedrock` class at `browser_use.llm.aws.chat_bedrock`
 - browser-use's ChatAWSBedrock needs boto3 Session passed explicitly
-- Browser `keep_alive=True` allows session reuse across tasks
+- `keep_alive=True` causes asyncio deadlock when used with `asyncio.run()` (PR #3794)
+- Solution: Use `keep_alive=False` and clear `self._browser = None` after each task
+- browser-use has built-in judge that can be disabled with `use_judge=False`
+- Bedrock model IDs need `us.` prefix for cross-region inference
+- Haiku doesn't support vision - use Sonnet for browser tasks
 - CDP disconnection errors need to be caught and trigger browser reset
 - `asyncio.wait_for()` provides timeout for async operations
 - Environment variables are good for runtime configuration
+- Prompts must be explicit: "sequences/algorithms → ALWAYS use tools, NEVER answer from memory"
+
+---
+
+## Additional Changes
+
+**Prompt improvements (`src/open_manus/prompts.py`):**
+- Added explicit rule: "Sequences, algorithms, multi-step math → ALWAYS use tools, NEVER answer from memory"
+- Added negative example: Fibonacci questions must compute, not answer from parametric knowledge
+- Clarified "trivial arithmetic" as single-operation only (2+2, not fib(10))
 
 ---
 

@@ -88,11 +88,4 @@ Evolves with phases. Don't create folders until needed.
 
 ## Claude Code Best Practices
 
-**Read and follow:** @.claude/claude-code-best-practices.md
-
-This file contains guidelines for effective Claude Code sessions. Key behaviors:
-- Nudge user (suggestively, not demandingly) when best practices are being skipped
-- Assess task complexity and suggest Plan Mode for complex work
-- Request verification criteria for non-trivial features
-- Suggest `/clear` after repeated failed corrections or when switching tasks
-- Let user be the ultimate decision-maker - these are suggestions, not requirements
+**Read and follow:** @~/.claude/claude-code-best-practices.md
