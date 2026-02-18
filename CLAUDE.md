@@ -1,5 +1,10 @@
 # Open Manus
 
+
+## Claude Code Best Practices
+
+**Read and follow:** @~/.claude/claude-code-best-practices.md
+
 Manus-like AI agent built with LangGraph. Learning project with production-quality patterns.
 
 ## Mindset
