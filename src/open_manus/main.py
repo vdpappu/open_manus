@@ -10,7 +10,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from open_manus.agent import create_agent
-from open_manus.tools import cleanup_sandbox, reset_sandbox
+from open_manus.tools import cleanup_sandbox, reset_browser_session, reset_sandbox
 
 console = Console()
 
@@ -74,6 +74,10 @@ def display_tool_call(tool_name: str, tool_args: dict) -> None:
     elif tool_name == "file_read":
         path = tool_args.get("path", "")
         console.print(f"  [dim]→ Reading: {path}[/dim]")
+    elif tool_name == "browser_use":
+        task = tool_args.get("task", "")
+        preview = task[:60] + "..." if len(task) > 60 else task
+        console.print(f"  [dim]→ Browser: {preview}[/dim]")
     elif tool_name == "terminate":
         console.print("  [dim]→ Task complete[/dim]")
     elif tool_name == "ask_human":
@@ -227,6 +231,7 @@ def main() -> None:
                     # Start a new conversation with fresh thread_id
                     thread_id = str(uuid.uuid4())
                     save_thread_id(thread_id)
+                    reset_browser_session()  # Close browser for fresh start
                     console.print(f"[dim]New session: {thread_id[:8]}...[/dim]\n")
                     continue
 

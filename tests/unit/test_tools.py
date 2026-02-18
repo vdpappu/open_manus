@@ -113,6 +113,7 @@ class TestGetTools:
         assert "file_read" in tool_names
         assert "file_write" in tool_names
         assert "bash" in tool_names
+        assert "browser_use" in tool_names
         assert "terminate" in tool_names
         assert "ask_human" in tool_names
 
@@ -270,3 +271,31 @@ class TestControlTools:
         tools = get_tools()
         tool_names = [t.name for t in tools]
         assert "ask_human" in tool_names
+
+
+@pytest.mark.unit
+class TestBrowserTool:
+    """Tests for browser_use tool."""
+
+    def test_browser_use_in_tools_list(self) -> None:
+        """Test that browser_use is included in tools list."""
+        tools = get_tools()
+        tool_names = [t.name for t in tools]
+        assert "browser_use" in tool_names
+
+    def test_browser_use_has_correct_description(self) -> None:
+        """Test that browser_use tool has appropriate description."""
+        tools = get_tools()
+        browser_tool = next(t for t in tools if t.name == "browser_use")
+        # Check description mentions key capabilities
+        assert "browser" in browser_tool.description.lower()
+        assert "web" in browser_tool.description.lower()
+
+    def test_browser_use_has_task_parameter(self) -> None:
+        """Test that browser_use tool accepts a task parameter."""
+        tools = get_tools()
+        browser_tool = next(t for t in tools if t.name == "browser_use")
+        # Check the tool has the expected input schema
+        schema = browser_tool.args_schema.schema()
+        assert "task" in schema.get("properties", {})
+        assert schema["properties"]["task"]["type"] == "string"

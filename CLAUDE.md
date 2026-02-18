@@ -33,7 +33,7 @@ LangGraph, AWS Bedrock (Claude), uv, docker-py, structlog, Pydantic Settings, py
 
 ```bash
 uv sync                      # Install dependencies
-uv run python -m open_manus  # Run agent
+uv run open_manus            # Run agent
 uv run pytest                # Run tests
 uv run ruff check .          # Lint
 uv run ruff format .         # Format
