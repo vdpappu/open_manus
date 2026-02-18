@@ -3,10 +3,7 @@
 This file contains all LLM instructions. Update as capabilities evolve.
 """
 
-from pathlib import Path
-
-WORKSPACE_PATH = Path.cwd() / "workspace"
-SCRATCHPAD_PATH = WORKSPACE_PATH / "scratchpad.md"
+from open_manus.core.config import get_settings
 
 AGENT_SYSTEM_PROMPT_BASE = """You are a helpful assistant that can write and execute code when needed.
 
@@ -276,11 +273,12 @@ Use this context to continue your work. Update the scratchpad as you make progre
 
 def get_system_prompt() -> str:
     """Build the full system prompt, including scratchpad if it exists."""
+    config = get_settings()
     prompt = AGENT_SYSTEM_PROMPT_BASE
 
-    if SCRATCHPAD_PATH.exists():
+    if config.scratchpad_path.exists():
         try:
-            scratchpad_content = SCRATCHPAD_PATH.read_text().strip()
+            scratchpad_content = config.scratchpad_path.read_text().strip()
             if scratchpad_content:
                 prompt += SCRATCHPAD_SECTION_TEMPLATE.format(
                     scratchpad_content=scratchpad_content

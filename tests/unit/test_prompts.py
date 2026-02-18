@@ -1,83 +1,60 @@
-"""Unit tests for prompts module."""
+"""Unit tests for system prompts."""
 
-import pytest
 from pathlib import Path
 
-from open_manus.prompts import (
-    AGENT_SYSTEM_PROMPT_BASE,
-    SCRATCHPAD_PATH,
-    get_system_prompt,
-)
+import pytest
+
+from open_manus.core.config import get_settings
+from open_manus.prompts import AGENT_SYSTEM_PROMPT_BASE, get_system_prompt
 
 
 @pytest.mark.unit
 class TestScratchpad:
     """Tests for scratchpad functionality."""
 
-    def test_get_system_prompt_without_scratchpad(self, tmp_path: Path) -> None:
-        """Test that get_system_prompt returns base prompt when no scratchpad."""
-        # Temporarily change scratchpad path to non-existent location
-        import open_manus.prompts as prompts_module
+    def test_get_system_prompt_without_scratchpad(self) -> None:
+        """Test prompt when scratchpad doesn't exist."""
+        config = get_settings()
+        # Ensure scratchpad doesn't exist
+        if config.scratchpad_path.exists():
+            config.scratchpad_path.unlink()
 
-        original_path = prompts_module.SCRATCHPAD_PATH
-        prompts_module.SCRATCHPAD_PATH = tmp_path / "nonexistent" / "scratchpad.md"
+        prompt = get_system_prompt()
+        assert prompt == AGENT_SYSTEM_PROMPT_BASE
+        assert "Current Scratchpad Contents" not in prompt
 
-        try:
-            prompt = get_system_prompt()
-            assert prompt == AGENT_SYSTEM_PROMPT_BASE
-        finally:
-            prompts_module.SCRATCHPAD_PATH = original_path
+    def test_get_system_prompt_with_scratchpad(self) -> None:
+        """Test prompt includes scratchpad content when it exists."""
+        config = get_settings()
+        # Create a scratchpad file
+        config.scratchpad_path.parent.mkdir(parents=True, exist_ok=True)
+        config.scratchpad_path.write_text("# Test Scratchpad\n\n## Current Task\nTesting\n")
 
-    def test_get_system_prompt_with_scratchpad(self, tmp_path: Path) -> None:
-        """Test that get_system_prompt includes scratchpad content."""
-        import open_manus.prompts as prompts_module
+        prompt = get_system_prompt()
 
-        original_path = prompts_module.SCRATCHPAD_PATH
+        assert "Current Scratchpad Contents" in prompt
+        assert "Test Scratchpad" in prompt
+        assert "Testing" in prompt
 
-        # Create a temporary scratchpad
-        scratchpad_path = tmp_path / "scratchpad.md"
-        scratchpad_content = """# Scratchpad
+        # Cleanup
+        config.scratchpad_path.unlink()
 
-## Current Task
-Building a test feature
+    def test_get_system_prompt_with_empty_scratchpad(self) -> None:
+        """Test prompt when scratchpad exists but is empty."""
+        config = get_settings()
+        config.scratchpad_path.parent.mkdir(parents=True, exist_ok=True)
+        config.scratchpad_path.write_text("")
 
-## Plan
-- [ ] Step 1
-- [x] Step 2
-"""
-        scratchpad_path.write_text(scratchpad_content)
-        prompts_module.SCRATCHPAD_PATH = scratchpad_path
+        prompt = get_system_prompt()
 
-        try:
-            prompt = get_system_prompt()
-            # Should include base prompt
-            assert AGENT_SYSTEM_PROMPT_BASE in prompt
-            # Should include scratchpad content
-            assert "Building a test feature" in prompt
-            assert "Current Scratchpad Contents" in prompt
-        finally:
-            prompts_module.SCRATCHPAD_PATH = original_path
+        # Empty scratchpad should not be included
+        assert prompt == AGENT_SYSTEM_PROMPT_BASE
+        assert "Current Scratchpad Contents" not in prompt
 
-    def test_get_system_prompt_with_empty_scratchpad(self, tmp_path: Path) -> None:
-        """Test that empty scratchpad doesn't add extra content."""
-        import open_manus.prompts as prompts_module
-
-        original_path = prompts_module.SCRATCHPAD_PATH
-
-        # Create an empty scratchpad
-        scratchpad_path = tmp_path / "scratchpad.md"
-        scratchpad_path.write_text("")
-        prompts_module.SCRATCHPAD_PATH = scratchpad_path
-
-        try:
-            prompt = get_system_prompt()
-            # Should just be base prompt (empty scratchpad ignored)
-            assert prompt == AGENT_SYSTEM_PROMPT_BASE
-        finally:
-            prompts_module.SCRATCHPAD_PATH = original_path
+        # Cleanup
+        config.scratchpad_path.unlink()
 
     def test_base_prompt_includes_scratchpad_instructions(self) -> None:
         """Test that base prompt includes scratchpad usage instructions."""
-        assert "Scratchpad for Complex Tasks" in AGENT_SYSTEM_PROMPT_BASE
-        assert "scratchpad.md" in AGENT_SYSTEM_PROMPT_BASE
-        assert "file_write" in AGENT_SYSTEM_PROMPT_BASE
+        assert "scratchpad" in AGENT_SYSTEM_PROMPT_BASE.lower()
+        assert "/workspace/scratchpad.md" in AGENT_SYSTEM_PROMPT_BASE

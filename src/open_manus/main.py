@@ -1,7 +1,6 @@
 """Main entry point for Open Manus agent."""
 
 import uuid
-from pathlib import Path
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph.state import CompiledStateGraph
@@ -10,13 +9,10 @@ from rich.console import Console
 from rich.panel import Panel
 
 from open_manus.agent import create_agent
+from open_manus.core.config import get_settings
 from open_manus.tools import cleanup_sandbox, reset_browser_session, reset_sandbox
 
 console = Console()
-
-# Thread ID file for session persistence
-WORKSPACE_PATH = Path.cwd() / "workspace"
-THREAD_ID_FILE = WORKSPACE_PATH / ".thread_id"
 
 
 def get_or_create_thread_id() -> str:
@@ -24,23 +20,25 @@ def get_or_create_thread_id() -> str:
 
     This enables session resume across process restarts.
     """
-    WORKSPACE_PATH.mkdir(parents=True, exist_ok=True)
+    config = get_settings()
+    config.workspace_path.mkdir(parents=True, exist_ok=True)
 
-    if THREAD_ID_FILE.exists():
-        thread_id = THREAD_ID_FILE.read_text().strip()
+    if config.thread_id_file.exists():
+        thread_id = config.thread_id_file.read_text().strip()
         if thread_id:
             return thread_id
 
     # Create new thread_id
     thread_id = str(uuid.uuid4())
-    THREAD_ID_FILE.write_text(thread_id)
+    config.thread_id_file.write_text(thread_id)
     return thread_id
 
 
 def save_thread_id(thread_id: str) -> None:
     """Save thread_id to file."""
-    WORKSPACE_PATH.mkdir(parents=True, exist_ok=True)
-    THREAD_ID_FILE.write_text(thread_id)
+    config = get_settings()
+    config.workspace_path.mkdir(parents=True, exist_ok=True)
+    config.thread_id_file.write_text(thread_id)
 
 
 def display_welcome() -> None:
