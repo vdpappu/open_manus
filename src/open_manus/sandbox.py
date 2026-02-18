@@ -6,9 +6,11 @@ import pickle
 from pathlib import Path
 
 import docker
-from docker.errors import ImageNotFound, APIError, NotFound
-from docker.models.containers import Container
 from dataclasses import dataclass
+from docker.errors import APIError, ImageNotFound, NotFound
+from docker.models.containers import Container
+
+from open_manus.core.config import get_settings
 
 
 def _get_docker_client() -> docker.DockerClient:
@@ -95,26 +97,29 @@ class Sandbox:
     (variables, imports, etc.) within a session via pickle serialization.
     """
 
-    IMAGE = "python:3.11-slim"
-    MEMORY_LIMIT = "512m"
     CONTAINER_WORKSPACE = "/workspace"
 
-    def __init__(self, timeout: int = 30, workspace_path: Path | None = None) -> None:
+    def __init__(self, timeout: int | None = None, workspace_path: Path | None = None) -> None:
         """Initialize sandbox.
 
         Args:
-            timeout: Max execution time in seconds
+            timeout: Max execution time in seconds. If None, uses config default.
             workspace_path: Host path to mount as /workspace in container.
-                           If None, defaults to ./workspace relative to cwd.
+                           If None, uses config default.
         """
-        self.timeout = timeout
+        config = get_settings()
+
+        self.timeout = timeout if timeout is not None else config.sandbox_timeout
+        self.image = config.sandbox_image
+        self.memory_limit = config.sandbox_memory_limit
+
         self._client: docker.DockerClient | None = None
         self._container: Container | None = None
         self._wrapper_installed: bool = False
 
         # Set up workspace
         if workspace_path is None:
-            workspace_path = Path.cwd() / "workspace"
+            workspace_path = config.workspace_path
         self.workspace_path = workspace_path.resolve()
         self._ensure_workspace()
 
@@ -135,9 +140,9 @@ class Sandbox:
     def _ensure_image(self) -> None:
         """Pull the Python image if not available."""
         try:
-            self.client.images.get(self.IMAGE)
+            self.client.images.get(self.image)
         except ImageNotFound:
-            self.client.images.pull(self.IMAGE)
+            self.client.images.pull(self.image)
 
     def _ensure_container(self) -> Container:
         """Ensure a running container exists, creating one if needed."""
@@ -155,10 +160,10 @@ class Sandbox:
         # Start container with sleep to keep it alive
         # Mount workspace directory
         self._container = self.client.containers.run(
-            self.IMAGE,
+            self.image,
             command=["sleep", "infinity"],
             detach=True,
-            mem_limit=self.MEMORY_LIMIT,
+            mem_limit=self.memory_limit,
             network_disabled=True,
             stdin_open=True,
             tty=True,

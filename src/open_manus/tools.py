@@ -7,7 +7,8 @@ from open_manus.browser import cleanup_browser, get_browser_session, reset_brows
 from open_manus.sandbox import Sandbox
 
 # Module-level sandbox instance with persistent state across executions
-_sandbox = Sandbox(timeout=30)
+# Uses default config values (timeout, workspace_path, etc.)
+_sandbox = Sandbox()
 
 
 @tool
