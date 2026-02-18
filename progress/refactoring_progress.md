@@ -6,31 +6,62 @@
 
 **Strategy**: Multi-pass refactoring using Rule of Five protocol for quality control.
 
+**Last Updated**: 2026-02-18
+
+---
+
+## Completed So Far
+
+- ✅ Merged phase4 branch into refactoring (browser.py + tests)
+- ✅ A1.1: Created config module with Pydantic Settings
+- ✅ All tests passing (59 tests)
+
 ---
 
 ## Pass 1: Foundation (CRITICAL - Must Do Before Phase 5)
 
 These issues are blocking Phase 5 success and represent systemic architectural debt.
 
-### A1. Config Management ✅/❌
+### A1. Config Management 🔧 IN PROGRESS
 **Priority**: CRITICAL
 **Issue**: Hardcoded values scattered across 5 files
 **Impact**: ~80 LOC changed, 2 new files
 
-**Tasks**:
-- [ ] Create `src/open_manus/core/config.py` with Pydantic Settings
-- [ ] Add all existing config values to Settings class:
-  - [ ] LLM settings (model_id, region)
-  - [ ] Sandbox settings (memory_limit, timeout, image)
-  - [ ] Browser settings (headless, screenshots, storage_state, timeout)
-  - [ ] Path settings (workspace_path, screenshots_dir, storage_state_file)
-- [ ] Replace hardcoded values in `agent.py:41-44`
+**Step A1.1: Create Config Module** ✅ COMPLETE
+- [x] Create `src/open_manus/core/config.py` with Pydantic Settings
+- [x] Add all existing config values to Settings class:
+  - [x] LLM settings (model_id, region)
+  - [x] Sandbox settings (memory_limit, timeout, image)
+  - [x] Browser settings (headless, screenshots, storage_state, timeout)
+  - [x] Path settings (workspace_path, screenshots_dir, storage_state_file)
+- [x] Add `.env.example` file with all config options documented
+- [x] Add comprehensive unit tests (5 tests)
+- [x] Commit: "Add centralized config management with Pydantic Settings"
+
+**Step A1.2: Update agent.py** ⏳ NEXT
+- [ ] Import get_settings from core.config
+- [ ] Replace hardcoded model_id with config.model_id
+- [ ] Replace hardcoded aws_region with config.aws_region
+- [ ] Replace WORKSPACE_PATH with config.workspace_path
+- [ ] Replace CHECKPOINT_DB_PATH with config.checkpoint_db_path
+- [ ] Test: Agent still creates successfully
+
+**Step A1.3: Update sandbox.py** ⏹️ TODO
 - [ ] Replace hardcoded values in `sandbox.py:98-100`
+- [ ] Update Sandbox class to accept config
+- [ ] Test: Python execution still works
+
+**Step A1.4: Update browser.py** ⏹️ TODO
 - [ ] Replace hardcoded values in `browser.py:14-17, 76-81, 289-292`
-- [ ] Remove duplicate env var parsing logic (3 locations in browser.py)
-- [ ] Update all files to use config instance
-- [ ] Add `.env.example` file with all config options documented
-- [ ] Update tests to use test config fixtures
+- [ ] Remove duplicate env var parsing logic (3 locations)
+- [ ] Update BrowserSession to accept config
+- [ ] Test: Browser tool still works
+
+**Step A1.5: Update remaining files** ⏹️ TODO
+- [ ] Update main.py to use config paths
+- [ ] Update prompts.py to use config paths
+- [ ] Update tools.py if needed
+- [ ] Update test fixtures to use config
 
 **Files affected**:
 - `src/open_manus/core/config.py` (NEW)
@@ -305,7 +336,7 @@ After each pass:
 
 | Pass | Priority | Tasks | LOC Impact | Files Changed | Status |
 |------|----------|-------|------------|---------------|--------|
-| 1 | CRITICAL | 4 | ~280 | ~15 | ❌ Not Started |
+| 1 | CRITICAL | 4 | ~280 | ~15 | 🔧 In Progress (A1.1 done) |
 | 2 | IMPORTANT | 3 | ~140 | ~8 | ❌ Not Started |
 | 3 | CLEANUP | 2 | ~40 | ~3 | ❌ Not Started |
 | 4 | STRUCTURAL | 2 | ~140 | ~20 | ❌ Not Started |
@@ -316,14 +347,21 @@ After each pass:
 
 ## Next Steps
 
-1. **Start with Pass 1** (Foundation) - critical for Phase 5
-2. After Pass 1 complete, run full test suite
-3. Commit Pass 1 changes
-4. Proceed to Pass 2, or skip to Phase 5 if time-constrained
+1. ✅ ~~Create config module (A1.1)~~
+2. **Continue A1.2-A1.5** - Update all files to use config
+3. After Pass 1 complete, run full test suite
+4. Commit Pass 1 changes
+5. Proceed to Pass 2 or Phase 5
 
 ---
 
 ## Notes & Blockers
+
+**2026-02-18:**
+- ✅ Successfully merged phase4 into refactoring branch
+- ✅ Config module created with comprehensive tests
+- ✅ All 59 tests passing
+- 📍 Currently on: A1.2 (Update agent.py to use config)
 
 *(Track any issues or decisions here as work progresses)*
 
