@@ -14,7 +14,10 @@
 
 - ✅ Merged phase4 branch into refactoring (browser.py + tests)
 - ✅ A1.1: Created config module with Pydantic Settings
-- ✅ All tests passing (59 tests)
+- ✅ A1.2: Updated agent.py to use config
+- ✅ A1.3: Updated sandbox.py to use config
+- ✅ A1.4: Updated browser.py to use config (biggest cleanup - removed ~20 lines duplication)
+- ✅ All tests passing (58 unit tests after each step)
 
 ---
 
@@ -38,30 +41,37 @@ These issues are blocking Phase 5 success and represent systemic architectural d
 - [x] Add comprehensive unit tests (5 tests)
 - [x] Commit: "Add centralized config management with Pydantic Settings"
 
-**Step A1.2: Update agent.py** ⏳ NEXT
-- [ ] Import get_settings from core.config
-- [ ] Replace hardcoded model_id with config.model_id
-- [ ] Replace hardcoded aws_region with config.aws_region
-- [ ] Replace WORKSPACE_PATH with config.workspace_path
-- [ ] Replace CHECKPOINT_DB_PATH with config.checkpoint_db_path
-- [ ] Test: Agent still creates successfully
+**Step A1.2: Update agent.py** ✅ COMPLETE
+- [x] Import get_settings from core.config
+- [x] Replace hardcoded model_id with config.model_id
+- [x] Replace hardcoded aws_region with config.aws_region
+- [x] Replace WORKSPACE_PATH with config.workspace_path
+- [x] Replace CHECKPOINT_DB_PATH with config.checkpoint_db_path
+- [x] Test: Agent still creates successfully
+- [x] Commit: "Refactor agent.py to use centralized config"
 
-**Step A1.3: Update sandbox.py** ⏹️ TODO
-- [ ] Replace hardcoded values in `sandbox.py:98-100`
-- [ ] Update Sandbox class to accept config
-- [ ] Test: Python execution still works
+**Step A1.3: Update sandbox.py** ✅ COMPLETE
+- [x] Replace hardcoded values in `sandbox.py:98-100`
+- [x] Update Sandbox class to accept config
+- [x] Update tools.py: _sandbox uses config defaults
+- [x] Test: Python execution still works (18 sandbox tests + 8 tool tests pass)
+- [x] Commit: "Refactor sandbox.py to use centralized config"
 
-**Step A1.4: Update browser.py** ⏹️ TODO
-- [ ] Replace hardcoded values in `browser.py:14-17, 76-81, 289-292`
-- [ ] Remove duplicate env var parsing logic (3 locations)
-- [ ] Update BrowserSession to accept config
-- [ ] Test: Browser tool still works
+**Step A1.4: Update browser.py** ✅ COMPLETE
+- [x] Remove hardcoded constants: DEFAULT_TASK_TIMEOUT, WORKSPACE_PATH, SCREENSHOTS_DIR, STORAGE_STATE_FILE
+- [x] Replace duplicate env var parsing logic (3 locations)
+- [x] Replace hardcoded model_id/region in _get_llm()
+- [x] Update BrowserSession to accept config with defaults
+- [x] Update all path references to use config properties
+- [x] Remove unused 'os' import
+- [x] Test: Browser tool still works (3 browser tool tests pass)
+- [x] Commit: "Refactor browser.py to use centralized config"
 
-**Step A1.5: Update remaining files** ⏹️ TODO
-- [ ] Update main.py to use config paths
-- [ ] Update prompts.py to use config paths
-- [ ] Update tools.py if needed
-- [ ] Update test fixtures to use config
+**Step A1.5: Update remaining files** ⏳ NEXT
+- [ ] Update main.py to use config paths (WORKSPACE_PATH, THREAD_ID_FILE)
+- [ ] Update prompts.py to use config paths (WORKSPACE_PATH, SCRATCHPAD_PATH)
+- [ ] Final test: Run all unit tests
+- [ ] Commit: Complete Pass 1 - A1 Config Management
 
 **Files affected**:
 - `src/open_manus/core/config.py` (NEW)
@@ -357,11 +367,20 @@ After each pass:
 
 ## Notes & Blockers
 
-**2026-02-18:**
+**2026-02-18 Updates:**
 - ✅ Successfully merged phase4 into refactoring branch
-- ✅ Config module created with comprehensive tests
-- ✅ All 59 tests passing
-- 📍 Currently on: A1.2 (Update agent.py to use config)
+- ✅ Config module created with comprehensive tests (A1.1)
+- ✅ agent.py refactored to use config (A1.2)
+- ✅ sandbox.py refactored to use config (A1.3)
+- ✅ browser.py refactored to use config - biggest cleanup! (A1.4)
+- ✅ All 58 unit tests passing after each step
+- 📍 Currently on: A1.5 (Final step - update main.py and prompts.py)
+- 🎯 Strategy: Quick finish A1 (Option 1), then apply full refactor checklist in Pass 2-3
+
+**Learnings:**
+- Browser.py had the most duplication - removed ~20 lines
+- Config defaults work well - no parameters needed for most cases
+- Tests caught zero regressions - good coverage!
 
 *(Track any issues or decisions here as work progresses)*
 
