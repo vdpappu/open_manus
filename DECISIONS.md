@@ -190,11 +190,18 @@ Phase 6 wraps existing functions with HTTP/WebSocket layer without major refacto
 | 2025-01-27 | Swap MemorySaver → SqliteSaver for persistent checkpointing | Conversation survives process restart |
 | 2025-01-27 | Persist thread_id to file for session resume | `workspace/.thread_id` enables auto-resume on startup |
 | 2025-01-27 | Add Phase 6 for API layer | Keep CLI-first through Phase 5, add API/WebSocket layer in Phase 6 |
+| 2025-01-31 | Migrate to `langchain.agents.create_agent` | Deprecated `create_react_agent` replaced with new API + `@dynamic_prompt` middleware |
+| 2025-01-31 | Raw Playwright over browser-use library | Learn fundamentals first; browser-use abstracts too much for learning goals |
+| 2025-01-31 | Environments vs Tools mental model | Bash/Python/Browser are "environments" (stateful, general-purpose); purpose-built tools are simpler adapters |
+| 2025-02-03 | **Revised:** browser-use over raw Playwright | Goal is building Manus-like system, not learning Playwright. browser-use handles the tedious parts (DOM extraction, selectors, popups) so we can focus on agent integration |
+| 2025-02-03 | Sub-agent pattern for browser | browser_use tool delegates to browser-use's Agent, which uses AWS Bedrock Claude |
 
 ---
 
 ## Next Action
 
-**Start Phase 4: Browser & External World**
+**Refactoring Session Before Phase 5**
 
-Goal: Add browser automation for web interaction (read-only first, then interactive).
+Goal: Address technical debt and architecture issues before starting Phase 5: Planning & Reliability.
+
+See: `progress/refactoring_progress.md` for detailed task tracking.

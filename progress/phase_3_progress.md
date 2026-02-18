@@ -88,6 +88,8 @@
 - Original 3.2 (task_state.json) was redundant with persistent checkpointing + 3.3 (scratchpad)
 - `RunnableLambda` enables dynamic prompts that re-evaluate on each invocation
 - Auto-inject pattern (like Claude Code's CLAUDE.md) is simpler than adding new tools
+- Migrated from deprecated `create_react_agent` to new `create_agent` with `@dynamic_prompt` middleware
+- New API: `langchain.agents.create_agent` + `langchain.agents.middleware.dynamic_prompt`
 
 ---
 

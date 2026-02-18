@@ -293,7 +293,8 @@ Each phase will have:
 | Phase 1 | ✅ Complete | All 3 milestones done |
 | Phase 2 | ✅ Complete | All 3 milestones done |
 | Phase 3 | ✅ Complete | All 3 milestones done |
-| Phase 4 | Not Started | Browser & External World |
+| Phase 4 | ✅ Complete | All 3 milestones done |
+| **Refactoring** | 🔧 In Progress | Foundation work before Phase 5 (see `progress/refactoring_progress.md`) |
 | Phase 5 | Not Started | Planning & Reliability |
 | Phase 6 | Not Started | API & Server Layer |
 

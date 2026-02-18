@@ -16,7 +16,7 @@ Manus-like AI agent built with LangGraph. Learning project with production-quali
 | File | Purpose |
 |------|---------|
 | `DECISIONS.md` | Tech stack, architecture decisions |
-| `open_manus_plan.md` | 5-phase plan, **current status table** |
+| `open_manus_plan.md` | 6-phase plan, **current status table** |
 | `docs/phase_N_plan.md` | Phase implementation details |
 | `progress/phase_N_progress.md` | Phase progress, blockers, learnings |
 
