@@ -6,23 +6,17 @@ Implements per-conversation browser session reuse for efficiency.
 
 import asyncio
 import logging
-import os
 import traceback
 from datetime import datetime
-from pathlib import Path
 
 import boto3
 from browser_use import Agent, Browser
 from browser_use.llm.aws.chat_bedrock import ChatAWSBedrock
 
+from open_manus.core.config import get_settings
+
 # Set up logging for debugging
 logger = logging.getLogger(__name__)
-
-# Configuration
-DEFAULT_TASK_TIMEOUT = 120  # seconds
-WORKSPACE_PATH = Path.cwd() / "workspace"
-SCREENSHOTS_DIR = WORKSPACE_PATH / "screenshots"
-STORAGE_STATE_FILE = WORKSPACE_PATH / ".browser_storage.json"
 
 
 class BrowserSession:
@@ -35,44 +29,47 @@ class BrowserSession:
     def __init__(
         self,
         headless: bool | None = None,
-        save_screenshots: bool = False,
-        use_storage_state: bool = False,
+        save_screenshots: bool | None = None,
+        use_storage_state: bool | None = None,
     ) -> None:
         """Initialize browser session.
 
         Args:
-            headless: Run browser in headless mode. If None, reads from
-                      BROWSER_HEADLESS env var (default: False for visibility)
-            save_screenshots: Save screenshots on task completion/error
-            use_storage_state: Persist cookies/storage across sessions
+            headless: Run browser in headless mode. If None, uses config default.
+            save_screenshots: Save screenshots on task completion/error. If None, uses config default.
+            use_storage_state: Persist cookies/storage across sessions. If None, uses config default.
         """
+        config = get_settings()
+
         self._browser: Browser | None = None
         self._llm: ChatAWSBedrock | None = None
 
-        # Headless mode: env var > param > default (False)
-        if headless is None:
-            headless = os.getenv("BROWSER_HEADLESS", "").lower() in ("true", "1", "yes")
-        self._headless = headless
-
-        self._save_screenshots = save_screenshots
-        self._use_storage_state = use_storage_state
+        # Use config defaults if not specified
+        self._headless = headless if headless is not None else config.browser_headless
+        self._save_screenshots = (
+            save_screenshots if save_screenshots is not None else config.browser_screenshots
+        )
+        self._use_storage_state = (
+            use_storage_state if use_storage_state is not None else config.browser_storage_state
+        )
 
         # Task history for debugging
         self._task_history: list[dict] = []
 
         logger.info(
-            f"[BrowserSession] Initialized (headless={headless}, "
-            f"screenshots={save_screenshots}, storage_state={use_storage_state})"
+            f"[BrowserSession] Initialized (headless={self._headless}, "
+            f"screenshots={self._save_screenshots}, storage_state={self._use_storage_state})"
         )
 
     def _get_llm(self) -> ChatAWSBedrock:
         """Get or create the LLM instance (reused across tasks)."""
         if self._llm is None:
+            config = get_settings()
             logger.info("[BrowserSession] Creating ChatAWSBedrock LLM (Sonnet 4.5)...")
-            session = boto3.Session(region_name="us-west-2")
+            session = boto3.Session(region_name=config.aws_region)
             self._llm = ChatAWSBedrock(
-                model="us.anthropic.claude-sonnet-4-5-20250929-v1:0",
-                aws_region="us-west-2",
+                model=config.model_id,
+                aws_region=config.aws_region,
                 session=session,
             )
             logger.info("[BrowserSession] ChatAWSBedrock LLM created (Sonnet 4.5)")
@@ -91,9 +88,10 @@ class BrowserSession:
             }
 
             # Load storage state if enabled and file exists
-            if self._use_storage_state and STORAGE_STATE_FILE.exists():
-                logger.info(f"[BrowserSession] Loading storage state from {STORAGE_STATE_FILE}")
-                browser_kwargs["storage_state"] = str(STORAGE_STATE_FILE)
+            config = get_settings()
+            if self._use_storage_state and config.storage_state_file.exists():
+                logger.info(f"[BrowserSession] Loading storage state from {config.storage_state_file}")
+                browser_kwargs["storage_state"] = str(config.storage_state_file)
 
             self._browser = Browser(**browser_kwargs)
             logger.info("[BrowserSession] Browser created")
@@ -112,10 +110,11 @@ class BrowserSession:
             return None
 
         try:
-            SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
+            config = get_settings()
+            config.screenshots_dir.mkdir(parents=True, exist_ok=True)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             filename = f"{name}_{timestamp}.png"
-            filepath = SCREENSHOTS_DIR / filename
+            filepath = config.screenshots_dir / filename
 
             # browser-use Browser doesn't expose direct screenshot
             # This would need the underlying page object
@@ -146,8 +145,12 @@ class BrowserSession:
         if len(self._task_history) > 50:
             self._task_history = self._task_history[-50:]
 
-    async def _run_task_async(self, task: str, timeout: int = DEFAULT_TASK_TIMEOUT) -> str:
+    async def _run_task_async(self, task: str, timeout: int | None = None) -> str:
         """Run a browser task asynchronously."""
+        if timeout is None:
+            config = get_settings()
+            timeout = config.browser_task_timeout
+
         logger.info(f"[BrowserSession] Running task: {task[:100]}...")
         start_time = datetime.now()
 
@@ -238,7 +241,7 @@ class BrowserSession:
         # This is a placeholder for the capability
         logger.info("[BrowserSession] Storage state saving not yet implemented")
 
-    def run_task(self, task: str, timeout: int = DEFAULT_TASK_TIMEOUT) -> str:
+    def run_task(self, task: str, timeout: int | None = None) -> str:
         """Run a browser task synchronously."""
         logger.info(f"[BrowserSession] run_task called: {task[:100]}...")
 
@@ -276,16 +279,14 @@ _browser_session: BrowserSession | None = None
 
 
 def get_browser_session() -> BrowserSession:
-    """Get or create the global browser session."""
+    """Get or create the global browser session.
+
+    Uses config defaults for all browser settings.
+    """
     global _browser_session
     if _browser_session is None:
-        # Read config from environment
-        save_screenshots = os.getenv("BROWSER_SCREENSHOTS", "").lower() in ("true", "1", "yes")
-        use_storage = os.getenv("BROWSER_STORAGE_STATE", "").lower() in ("true", "1", "yes")
-        _browser_session = BrowserSession(
-            save_screenshots=save_screenshots,
-            use_storage_state=use_storage,
-        )
+        # Create with config defaults (no parameters = use config)
+        _browser_session = BrowserSession()
     return _browser_session
 
 
