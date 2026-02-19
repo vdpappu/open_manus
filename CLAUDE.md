@@ -37,6 +37,7 @@ uv run open_manus            # Run agent
 uv run pytest                # Run tests
 uv run ruff check .          # Lint
 uv run ruff format .         # Format
+uv run mypy --strict src/    # Type check
 ```
 
 ## Testing
@@ -52,9 +53,15 @@ Markers: `@pytest.mark.unit`, `@pytest.mark.integration`, `@pytest.mark.slow`
 
 ## Project Structure
 
-Evolves with phases. Don't create folders until needed.
-
-**Principle:** Add structure when you feel the pain of not having it.
+```
+src/open_manus/
+├── core/           config.py, logging.py (cross-cutting)
+├── agent/          graph.py, context.py, prompts.py
+├── tools/          python_tools.py, bash_tool.py, browser_tool.py, control.py, _state.py
+├── sandbox/        docker.py (Docker code execution)
+├── services/       llm.py (LLM factory functions)
+└── cli/            repl.py (main REPL loop)
+```
 
 ## Code Standards
 

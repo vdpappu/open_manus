@@ -2,25 +2,28 @@
 
 Manages lifecycle of sandbox, browser, and checkpointer instances.
 Replaces module-level singletons with dependency injection pattern.
+
+Usage:
+    with AgentContext() as ctx:
+        agent = create_agent(ctx.checkpointer)
+        # tools are automatically initialized
 """
 
+import sqlite3
 from types import TracebackType
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from open_manus.browser import BrowserSession
 from open_manus.core.config import get_settings
 from open_manus.sandbox import Sandbox
+from open_manus.tools.browser_tool import BrowserSession
 
 
 class AgentContext:
     """Manages agent dependencies and their lifecycle.
 
-    Use as a context manager to ensure proper cleanup:
-
-        with AgentContext() as ctx:
-            tools = create_tools(ctx.sandbox, ctx.browser)
-            agent = create_agent(ctx.checkpointer)
+    On enter: creates sandbox, browser, checkpointer and initializes tools.
+    On exit: cleans up all resources.
     """
 
     def __init__(self) -> None:
@@ -50,28 +53,44 @@ class AgentContext:
     def checkpointer(self) -> SqliteSaver:
         """Get or create the checkpointer instance."""
         if self._checkpointer is None:
-            import sqlite3
-
             self.config.workspace_path.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(str(self.config.checkpoint_db_path), check_same_thread=False)
             self._checkpointer = SqliteSaver(conn)
         return self._checkpointer
 
-    def cleanup(self) -> None:
-        """Clean up all resources."""
-        if self._sandbox is not None:
-            self._sandbox.cleanup()
-            self._sandbox = None
+    def initialize_tools(self) -> None:
+        """Wire sandbox and browser into the tools module."""
+        from open_manus.tools._state import initialize
 
+        initialize(self.sandbox, self.browser)
+
+    def reset_sandbox(self) -> None:
+        """Reset the sandbox, clearing all Python state."""
+        self.sandbox.reset()
+
+    def reset_browser(self) -> None:
+        """Reset the browser session for a new conversation."""
         if self._browser is not None:
             self._browser.cleanup()
             self._browser = None
+        from open_manus.tools import _state
 
-        # Checkpointer cleanup handled by SQLite connection
+        _state._browser_session = None
+
+    def cleanup(self) -> None:
+        """Clean up all resources."""
+        from open_manus.tools._state import shutdown
+
+        shutdown()
+
+        # Clear our references (tools.shutdown already cleaned up the instances)
+        self._sandbox = None
+        self._browser = None
         self._checkpointer = None
 
     def __enter__(self) -> "AgentContext":
-        """Context manager entry."""
+        """Context manager entry - initializes tools."""
+        self.initialize_tools()
         return self
 
     def __exit__(

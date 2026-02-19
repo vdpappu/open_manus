@@ -2,7 +2,7 @@
 
 import pytest
 
-from open_manus.context import AgentContext
+from open_manus.agent import AgentContext
 
 
 @pytest.mark.unit

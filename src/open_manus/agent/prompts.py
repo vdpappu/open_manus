@@ -283,11 +283,7 @@ def get_system_prompt() -> str:
                 prompt += SCRATCHPAD_SECTION_TEMPLATE.format(
                     scratchpad_content=scratchpad_content
                 )
-        except Exception:
+        except OSError:
             pass  # If we can't read it, just skip
 
     return prompt
-
-
-# For backwards compatibility - but prefer get_system_prompt()
-AGENT_SYSTEM_PROMPT = AGENT_SYSTEM_PROMPT_BASE

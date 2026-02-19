@@ -2,11 +2,11 @@
 
 import atexit
 import base64
-import pickle
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import docker
-from dataclasses import dataclass
 from docker.errors import APIError, ImageNotFound, NotFound
 from docker.models.containers import Container
 
@@ -117,13 +117,11 @@ class Sandbox:
         self._container: Container | None = None
         self._wrapper_installed: bool = False
 
-        # Set up workspace
         if workspace_path is None:
             workspace_path = config.workspace_path
         self.workspace_path = workspace_path.resolve()
         self._ensure_workspace()
 
-        # Register cleanup on exit
         atexit.register(self.cleanup)
 
     def _ensure_workspace(self) -> None:
@@ -157,8 +155,6 @@ class Sandbox:
 
         self._ensure_image()
 
-        # Start container with sleep to keep it alive
-        # Mount workspace directory
         self._container = self.client.containers.run(
             self.image,
             command=["sleep", "infinity"],
@@ -184,7 +180,6 @@ class Sandbox:
         if self._wrapper_installed:
             return
 
-        # Write wrapper script to container using base64 to avoid escaping issues
         encoded_script = base64.b64encode(_WRAPPER_SCRIPT.encode("utf-8")).decode("ascii")
         result = container.exec_run(
             cmd=["sh", "-c", f"echo {encoded_script} | base64 -d > /tmp/wrapper.py"],
@@ -196,6 +191,18 @@ class Sandbox:
             raise SandboxError(f"Failed to install wrapper script: {result.output}")
 
         self._wrapper_installed = True
+
+    @staticmethod
+    def _parse_exec_output(result: Any) -> ExecutionResult:
+        """Parse demuxed exec_run output into ExecutionResult."""
+        stdout_bytes, stderr_bytes = result.output
+        stdout = (stdout_bytes or b"").decode("utf-8").rstrip()
+        stderr = (stderr_bytes or b"").decode("utf-8").rstrip()
+        return ExecutionResult(
+            output=stdout,
+            error=stderr,
+            exit_code=result.exit_code,
+        )
 
     def execute(self, code: str) -> ExecutionResult:
         """Execute Python code in the persistent container.
@@ -215,7 +222,6 @@ class Sandbox:
             container = self._ensure_container()
             self._ensure_wrapper(container)
 
-            # Base64 encode the code to avoid shell escaping issues
             encoded_code = base64.b64encode(code.encode("utf-8")).decode("ascii")
 
             result = container.exec_run(
@@ -225,20 +231,10 @@ class Sandbox:
                 demux=True,
             )
 
-            stdout_bytes, stderr_bytes = result.output
-            stdout = (stdout_bytes or b"").decode("utf-8").rstrip()
-            stderr = (stderr_bytes or b"").decode("utf-8").rstrip()
-
-            return ExecutionResult(
-                output=stdout,
-                error=stderr,
-                exit_code=result.exit_code,
-            )
+            return self._parse_exec_output(result)
 
         except APIError as e:
             raise SandboxError(f"Docker API error: {e}") from e
-        except Exception as e:
-            raise SandboxError(f"Unexpected error: {e}") from e
 
     def execute_safe(self, code: str) -> str:
         """Execute code and return formatted output string.
@@ -291,20 +287,10 @@ class Sandbox:
                 workdir=self.CONTAINER_WORKSPACE,
             )
 
-            stdout_bytes, stderr_bytes = result.output
-            stdout = (stdout_bytes or b"").decode("utf-8").rstrip()
-            stderr = (stderr_bytes or b"").decode("utf-8").rstrip()
-
-            return ExecutionResult(
-                output=stdout,
-                error=stderr,
-                exit_code=result.exit_code,
-            )
+            return self._parse_exec_output(result)
 
         except APIError as e:
             raise SandboxError(f"Docker API error: {e}") from e
-        except Exception as e:
-            raise SandboxError(f"Unexpected error: {e}") from e
 
     def validate_workspace_path(self, path: str) -> Path:
         """Validate and resolve a path within the workspace.
@@ -346,7 +332,7 @@ class Sandbox:
         if self._container is not None:
             try:
                 self._container.remove(force=True)
-            except Exception:
+            except (APIError, NotFound):
                 pass  # Container might already be gone
             self._container = None
             self._wrapper_installed = False

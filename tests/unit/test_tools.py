@@ -1,16 +1,15 @@
 """Unit tests for tools."""
 
-
 import pytest
 
+from open_manus.sandbox import Sandbox
 from open_manus.tools import (
-    _sandbox,
     bash,
     file_read,
     file_write,
     get_tools,
+    initialize,
     python_execute,
-    reset_sandbox,
     terminate,
 )
 
@@ -18,7 +17,7 @@ from open_manus.tools import (
 def docker_available() -> bool:
     """Check if Docker is available."""
     try:
-        from open_manus.sandbox import _get_docker_client
+        from open_manus.sandbox.docker import _get_docker_client
 
         client = _get_docker_client()
         client.ping()
@@ -28,10 +27,21 @@ def docker_available() -> bool:
 
 
 @pytest.fixture(autouse=True)
-def reset_sandbox_between_tests() -> None:
-    """Reset sandbox before each test to ensure clean state."""
+def setup_tools():
+    """Initialize tools with a real sandbox before tests, clean up after."""
     if docker_available():
-        reset_sandbox()
+        sandbox = Sandbox()
+        initialize(sandbox)
+        yield
+        sandbox.reset()
+    else:
+        yield
+
+
+def _get_workspace():
+    """Get workspace path from the initialized sandbox."""
+    from open_manus.tools import _state
+    return _state._sandbox.workspace_path
 
 
 @pytest.mark.unit
@@ -125,16 +135,13 @@ class TestFileTools:
 
     def test_file_write_and_read(self) -> None:
         """Test writing and reading a file."""
-        # Write a file
         result = file_write.invoke({"path": "test_file.txt", "content": "Hello, World!"})
         assert "Successfully wrote" in result
 
-        # Read the file
         result = file_read.invoke({"path": "test_file.txt"})
         assert result == "Hello, World!"
 
-        # Clean up
-        workspace = _sandbox.workspace_path
+        workspace = _get_workspace()
         (workspace / "test_file.txt").unlink()
 
     def test_file_read_nonexistent(self) -> None:
@@ -151,11 +158,9 @@ class TestFileTools:
         })
         assert "Successfully wrote" in result
 
-        # Verify file exists
-        workspace = _sandbox.workspace_path
+        workspace = _get_workspace()
         assert (workspace / "subdir" / "nested" / "test.txt").exists()
 
-        # Clean up
         import shutil
         shutil.rmtree(workspace / "subdir")
 
@@ -167,15 +172,13 @@ class TestFileTools:
 
     def test_file_read_directory_error(self) -> None:
         """Test that reading a directory returns an error."""
-        # Create a directory
-        workspace = _sandbox.workspace_path
+        workspace = _get_workspace()
         (workspace / "testdir").mkdir(exist_ok=True)
 
         result = file_read.invoke({"path": "testdir"})
         assert "Error" in result
         assert "directory" in result
 
-        # Clean up
         (workspace / "testdir").rmdir()
 
 
@@ -186,14 +189,12 @@ class TestBashTool:
 
     def test_bash_ls(self) -> None:
         """Test listing files with ls."""
-        # Create a test file first
         file_write.invoke({"path": "bash_test.txt", "content": "test"})
 
         result = bash.invoke({"command": "ls"})
         assert "bash_test.txt" in result
 
-        # Clean up
-        workspace = _sandbox.workspace_path
+        workspace = _get_workspace()
         (workspace / "bash_test.txt").unlink()
 
     def test_bash_echo(self) -> None:
@@ -203,7 +204,6 @@ class TestBashTool:
 
     def test_bash_python_script(self) -> None:
         """Test running a Python script via bash."""
-        # Create a Python script
         file_write.invoke({
             "path": "hello.py",
             "content": "print('Hello from Python!')"
@@ -212,8 +212,7 @@ class TestBashTool:
         result = bash.invoke({"command": "python hello.py"})
         assert "Hello from Python!" in result
 
-        # Clean up
-        workspace = _sandbox.workspace_path
+        workspace = _get_workspace()
         (workspace / "hello.py").unlink()
 
     def test_bash_python_script_with_args(self) -> None:
@@ -228,8 +227,7 @@ print(n * 2)
         result = bash.invoke({"command": "python double.py 21"})
         assert "42" in result
 
-        # Clean up
-        workspace = _sandbox.workspace_path
+        workspace = _get_workspace()
         (workspace / "double.py").unlink()
 
     def test_bash_error_command(self) -> None:
@@ -287,7 +285,6 @@ class TestBrowserTool:
         """Test that browser_use tool has appropriate description."""
         tools = get_tools()
         browser_tool = next(t for t in tools if t.name == "browser_use")
-        # Check description mentions key capabilities
         assert "browser" in browser_tool.description.lower()
         assert "web" in browser_tool.description.lower()
 
@@ -295,7 +292,6 @@ class TestBrowserTool:
         """Test that browser_use tool accepts a task parameter."""
         tools = get_tools()
         browser_tool = next(t for t in tools if t.name == "browser_use")
-        # Check the tool has the expected input schema
         schema = browser_tool.args_schema.schema()
         assert "task" in schema.get("properties", {})
         assert schema["properties"]["task"]["type"] == "string"

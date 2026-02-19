@@ -294,7 +294,7 @@ Each phase will have:
 | Phase 2 | ✅ Complete | All 3 milestones done |
 | Phase 3 | ✅ Complete | All 3 milestones done |
 | Phase 4 | ✅ Complete | All 3 milestones done |
-| **Refactoring** | 🔧 In Progress | Foundation work before Phase 5 (see `progress/refactoring_progress.md`) |
+| **Refactoring** | ✅ Complete | All 5 passes done: config, singletons, logging, code standards, architecture (see `progress/refactoring_progress.md`) |
 | Phase 5 | Not Started | Planning & Reliability |
 | Phase 6 | Not Started | API & Server Layer |
 

@@ -5,13 +5,13 @@ Note: These tests require Docker to be running.
 
 import pytest
 
-from open_manus.sandbox import Sandbox, ExecutionResult, SandboxError
+from open_manus.sandbox import Sandbox
 
 
 def docker_available() -> bool:
     """Check if Docker is available."""
     try:
-        from open_manus.sandbox import _get_docker_client
+        from open_manus.sandbox.docker import _get_docker_client
 
         client = _get_docker_client()
         client.ping()

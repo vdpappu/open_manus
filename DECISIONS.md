@@ -195,13 +195,17 @@ Phase 6 wraps existing functions with HTTP/WebSocket layer without major refacto
 | 2025-01-31 | Environments vs Tools mental model | Bash/Python/Browser are "environments" (stateful, general-purpose); purpose-built tools are simpler adapters |
 | 2025-02-03 | **Revised:** browser-use over raw Playwright | Goal is building Manus-like system, not learning Playwright. browser-use handles the tedious parts (DOM extraction, selectors, popups) so we can focus on agent integration |
 | 2025-02-03 | Sub-agent pattern for browser | browser_use tool delegates to browser-use's Agent, which uses AWS Bedrock Claude |
+| 2026-02-19 | Layered package restructuring | Flat files → core/agent/tools/sandbox/services/cli packages per architecture spec |
+| 2026-02-19 | Factory functions over unified LLM class | agent.py uses ChatBedrock, browser.py uses ChatAWSBedrock — different libraries, so factory fns not a wrapper class |
+| 2026-02-19 | `tools/_state.py` for shared tool state | Avoids circular imports when splitting tools into separate files; mutable state lives in `_state` module |
+| 2026-02-19 | `__init__.py` re-exports for backward compat | Package `__init__.py` files re-export public symbols so `from open_manus.agent import create_agent` still works |
 
 ---
 
 ## Next Action
 
-**Refactoring Session Before Phase 5**
+**Phase 5: Planning & Reliability**
 
-Goal: Address technical debt and architecture issues before starting Phase 5: Planning & Reliability.
+Refactoring is complete. The codebase is now structured per the architecture spec above (core/, agent/, tools/, sandbox/, services/, cli/), with 63 tests, mypy --strict, and ruff clean.
 
-See: `progress/refactoring_progress.md` for detailed task tracking.
+See: `progress/refactoring_progress.md` for refactoring summary.

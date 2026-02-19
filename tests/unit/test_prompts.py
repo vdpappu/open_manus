@@ -1,11 +1,10 @@
 """Unit tests for system prompts."""
 
-from pathlib import Path
 
 import pytest
 
 from open_manus.core.config import get_settings
-from open_manus.prompts import AGENT_SYSTEM_PROMPT_BASE, get_system_prompt
+from open_manus.agent.prompts import AGENT_SYSTEM_PROMPT_BASE, get_system_prompt
 
 
 @pytest.mark.unit

@@ -1,22 +1,22 @@
-"""Browser automation using browser-use library.
+"""Browser automation tool and session management.
 
-This module provides a wrapper around browser-use for web automation tasks.
-Implements per-conversation browser session reuse for efficiency.
+Combines the browser_use tool function with the BrowserSession class
+that wraps browser-use for web automation tasks.
 """
 
 import asyncio
-import logging
-import traceback
 from datetime import datetime
+from typing import Any
 
-import boto3
 from browser_use import Agent, Browser
 from browser_use.llm.aws.chat_bedrock import ChatAWSBedrock
+from langchain_core.tools import tool
 
 from open_manus.core.config import get_settings
+from open_manus.core.logging import get_logger
+from open_manus.services.llm import create_browser_llm
 
-# Set up logging for debugging
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class BrowserSession:
@@ -35,16 +35,15 @@ class BrowserSession:
         """Initialize browser session.
 
         Args:
-            headless: Run browser in headless mode. If None, uses config default.
-            save_screenshots: Save screenshots on task completion/error. If None, uses config default.
-            use_storage_state: Persist cookies/storage across sessions. If None, uses config default.
+            headless: Run in headless mode. Defaults to config.
+            save_screenshots: Save screenshots on completion/error. Defaults to config.
+            use_storage_state: Persist cookies/storage across sessions. Defaults to config.
         """
         config = get_settings()
 
         self._browser: Browser | None = None
         self._llm: ChatAWSBedrock | None = None
 
-        # Use config defaults if not specified
         self._headless = headless if headless is not None else config.browser_headless
         self._save_screenshots = (
             save_screenshots if save_screenshots is not None else config.browser_screenshots
@@ -53,48 +52,38 @@ class BrowserSession:
             use_storage_state if use_storage_state is not None else config.browser_storage_state
         )
 
-        # Task history for debugging
-        self._task_history: list[dict] = []
+        self._task_history: list[dict[str, Any]] = []
 
         logger.info(
-            f"[BrowserSession] Initialized (headless={self._headless}, "
-            f"screenshots={self._save_screenshots}, storage_state={self._use_storage_state})"
+            "initialized",
+            headless=self._headless,
+            screenshots=self._save_screenshots,
+            storage_state=self._use_storage_state,
         )
 
     def _get_llm(self) -> ChatAWSBedrock:
         """Get or create the LLM instance (reused across tasks)."""
         if self._llm is None:
-            config = get_settings()
-            logger.info("[BrowserSession] Creating ChatAWSBedrock LLM (Sonnet 4.5)...")
-            session = boto3.Session(region_name=config.aws_region)
-            self._llm = ChatAWSBedrock(
-                model=config.model_id,
-                aws_region=config.aws_region,
-                session=session,
-            )
-            logger.info("[BrowserSession] ChatAWSBedrock LLM created (Sonnet 4.5)")
+            self._llm = create_browser_llm()
         return self._llm
 
     async def _get_browser(self) -> Browser:
         """Get or create the browser instance."""
         if self._browser is None:
-            logger.info("[BrowserSession] Creating Browser...")
-
-            # Build browser config
+            logger.info("creating browser")
             # keep_alive=False to avoid asyncio deadlock (see browser-use PR #3794)
-            browser_kwargs: dict = {
+            browser_kwargs: dict[str, Any] = {
                 "keep_alive": False,
                 "headless": self._headless,
             }
 
-            # Load storage state if enabled and file exists
             config = get_settings()
             if self._use_storage_state and config.storage_state_file.exists():
-                logger.info(f"[BrowserSession] Loading storage state from {config.storage_state_file}")
+                logger.info("loading storage state")
                 browser_kwargs["storage_state"] = str(config.storage_state_file)
 
             self._browser = Browser(**browser_kwargs)
-            logger.info("[BrowserSession] Browser created")
+            logger.info("browser created")
         return self._browser
 
     async def _save_screenshot(self, name: str) -> str | None:
@@ -116,12 +105,10 @@ class BrowserSession:
             filename = f"{name}_{timestamp}.png"
             filepath = config.screenshots_dir / filename
 
-            # browser-use Browser doesn't expose direct screenshot
-            # This would need the underlying page object
-            logger.info(f"[BrowserSession] Screenshot saved: {filepath}")
+            logger.info("screenshot saved", path=str(filepath))
             return str(filepath)
-        except Exception as e:
-            logger.warning(f"[BrowserSession] Failed to save screenshot: {e}")
+        except OSError as e:
+            logger.warning("failed to save screenshot", error=str(e))
             return None
 
     def _record_task(
@@ -141,9 +128,19 @@ class BrowserSession:
             "duration_ms": duration_ms,
             "error": error,
         })
-        # Keep only last 50 tasks
         if len(self._task_history) > 50:
             self._task_history = self._task_history[-50:]
+
+    @staticmethod
+    def _extract_result(result: Any) -> str | None:
+        """Extract the final result string from a browser-use agent result."""
+        if result and hasattr(result, "final_result"):
+            final_result = result.final_result()
+            if final_result:
+                final_result = str(final_result)
+                logger.info("got result", result=final_result[:200])
+                return final_result
+        return None
 
     async def _run_task_async(self, task: str, timeout: int | None = None) -> str:
         """Run a browser task asynchronously."""
@@ -151,70 +148,59 @@ class BrowserSession:
             config = get_settings()
             timeout = config.browser_task_timeout
 
-        logger.info(f"[BrowserSession] Running task: {task[:100]}...")
+        logger.info("running task", task=task[:100])
         start_time = datetime.now()
 
         try:
             browser = await self._get_browser()
             llm = self._get_llm()
 
-            logger.info("[BrowserSession] Creating Agent...")
-            agent = Agent(
+            logger.info("creating agent")
+            agent: Agent = Agent(  # type: ignore[type-arg]
                 task=task,
                 llm=llm,
                 browser=browser,
-                use_judge=False,  # Disable judge to avoid extra LLM calls and hangs
+                use_judge=False,
             )
 
-            logger.info("[BrowserSession] Running agent...")
+            logger.info("running agent")
             try:
                 result = await asyncio.wait_for(agent.run(), timeout=timeout)
             except TimeoutError:
                 duration_ms = int((datetime.now() - start_time).total_seconds() * 1000)
-                logger.warning(f"[BrowserSession] Task timed out after {timeout}s")
+                logger.warning("task timed out", timeout_s=timeout)
                 await self._save_screenshot("timeout")
                 await self._reset_browser()
                 self._record_task(task, None, False, duration_ms, "Timeout")
                 return f"Browser task timed out after {timeout} seconds. Try a simpler task."
 
-            logger.info(f"[BrowserSession] Agent completed. Result type: {type(result)}")
+            logger.info("agent completed", result_type=type(result).__name__)
 
-            # Extract the final result
-            final_result = None
-            if result and hasattr(result, "final_result"):
-                final_result = result.final_result()
-                if final_result:
-                    final_result = str(final_result)
-                    logger.info(f"[BrowserSession] Final result: {final_result[:200]}...")
-
+            final_result = self._extract_result(result)
             duration_ms = int((datetime.now() - start_time).total_seconds() * 1000)
 
-            # With keep_alive=False, browser-use closes the browser after task
-            # Clear our reference so next task creates a fresh browser
+            # keep_alive=False means browser-use closes browser after task
             self._browser = None
-            logger.info("[BrowserSession] Browser reference cleared (keep_alive=False)")
 
             if final_result:
                 await self._save_screenshot("success")
                 self._record_task(task, final_result, True, duration_ms)
                 return final_result
 
-            logger.warning("[BrowserSession] No result returned from agent")
+            logger.warning("no result from agent")
             self._record_task(task, None, False, duration_ms, "No result")
             return "Browser task completed but no result returned."
 
         except Exception as e:
             duration_ms = int((datetime.now() - start_time).total_seconds() * 1000)
             error_msg = str(e)
-            logger.error(f"[BrowserSession] Error: {error_msg}")
-            logger.error(traceback.format_exc())
+            logger.error("task failed", error=error_msg, exc_info=True)
 
             await self._save_screenshot("error")
             self._record_task(task, None, False, duration_ms, error_msg)
 
-            # Check for CDP disconnection and reset browser
             if "CDP" in error_msg or "not connected" in error_msg or "not initialized" in error_msg:
-                logger.info("[BrowserSession] Browser disconnected, resetting...")
+                logger.info("browser disconnected, resetting")
                 await self._reset_browser()
 
             return f"Browser error: {error_msg}"
@@ -223,88 +209,84 @@ class BrowserSession:
         """Reset the browser (close and clear reference)."""
         if self._browser is not None:
             try:
-                # Save storage state before closing if enabled
                 if self._use_storage_state:
                     await self._save_storage_state()
-
-                logger.info("[BrowserSession] Stopping browser...")
+                logger.info("stopping browser")
                 await self._browser.stop()
             except Exception as e:
-                logger.warning(f"[BrowserSession] Error stopping browser: {e}")
+                logger.warning("error stopping browser", error=str(e))
             self._browser = None
-            logger.info("[BrowserSession] Browser reset complete")
+            logger.info("browser reset")
 
     async def _save_storage_state(self) -> None:
         """Save browser storage state (cookies, localStorage) for persistence."""
-        # Note: browser-use's Browser class doesn't directly expose this
-        # Would need access to the underlying Playwright context
-        # This is a placeholder for the capability
-        logger.info("[BrowserSession] Storage state saving not yet implemented")
+        logger.info("storage state saving not yet implemented")
 
     def run_task(self, task: str, timeout: int | None = None) -> str:
         """Run a browser task synchronously."""
-        logger.info(f"[BrowserSession] run_task called: {task[:100]}...")
-
+        logger.info("run_task called", task=task[:100])
         try:
             result = asyncio.run(self._run_task_async(task, timeout))
-            log_result = result[:200] if result else "None"
-            logger.info(f"[BrowserSession] run_task completed: {log_result}")
+            logger.info("run_task completed", result=result[:200] if result else None)
             return result
         except Exception as e:
-            logger.error(f"[BrowserSession] run_task error: {e}")
-            logger.error(traceback.format_exc())
+            logger.error("run_task error", exc_info=True)
             return f"Browser error: {e}"
 
-    def get_task_history(self) -> list[dict]:
+    def get_task_history(self) -> list[dict[str, Any]]:
         """Get the task history for debugging."""
         return self._task_history.copy()
 
     def cleanup(self) -> None:
         """Clean up browser resources."""
-        logger.info("[BrowserSession] Cleanup called")
         if self._browser is not None:
             try:
-                # browser-use's Browser uses stop() not close()
                 asyncio.run(self._browser.stop())
             except Exception as e:
-                logger.warning(f"[BrowserSession] Cleanup error: {e}")
+                logger.warning("cleanup error", error=str(e))
             self._browser = None
         self._llm = None
         self._task_history = []
-        logger.info("[BrowserSession] Cleanup complete")
+        logger.info("cleanup complete")
 
 
-# Module-level browser session (reused across tool calls within conversation)
-_browser_session: BrowserSession | None = None
+@tool
+def browser_use(task: str) -> str:
+    """Complete a browser task using AI-powered web automation.
 
+    Use this tool for ANY web-related tasks:
+    - Navigating to websites
+    - Reading web content
+    - Searching the web
+    - Extracting information from pages
+    - Interacting with web forms (clicking, typing)
 
-def get_browser_session() -> BrowserSession:
-    """Get or create the global browser session.
+    The browser agent will autonomously:
+    - Navigate to the appropriate website
+    - Find and extract the requested information
+    - Handle popups, cookie banners, etc.
+    - Return the result
 
-    Uses config defaults for all browser settings.
+    Args:
+        task: Natural language description of what to do
+              Examples:
+              - "Go to news.ycombinator.com and get the title of the top post"
+              - "Search Google for 'Python tutorials' and list the first 5 results"
+              - "Go to weather.com and find the temperature in San Francisco"
+
+    Returns:
+        The result of the browser task, or an error message if it fails
     """
-    global _browser_session
-    if _browser_session is None:
-        # Create with config defaults (no parameters = use config)
-        _browser_session = BrowserSession()
-    return _browser_session
+    from open_manus.tools._state import _get_browser
 
+    log = get_logger(__name__)
+    log.info("browser_use called", task=task[:100])
 
-def cleanup_browser() -> None:
-    """Clean up the global browser session."""
-    global _browser_session
-    if _browser_session is not None:
-        _browser_session.cleanup()
-        _browser_session = None
-
-
-def reset_browser_session() -> None:
-    """Reset browser session for a new conversation."""
-    cleanup_browser()
-
-
-def get_browser_task_history() -> list[dict]:
-    """Get browser task history for debugging."""
-    if _browser_session is not None:
-        return _browser_session.get_task_history()
-    return []
+    try:
+        session = _get_browser()
+        result = session.run_task(task)
+        log.info("browser_use completed", result=result[:200] if result else None)
+        return result
+    except Exception as e:
+        log.error("browser_use error", exc_info=True)
+        return f"Browser error: {e}"
